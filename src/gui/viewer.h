@@ -34,8 +34,6 @@ class QTimer;
  * Session IDs are chosen by the caller (one per Dolphin window, say) and come
  * back in the signals, so each caller can ignore what another one started.
  */
-class QTimer;
-
 class Viewer : public QObject, protected QDBusContext
 {
     Q_OBJECT
@@ -255,6 +253,11 @@ private:
     void closeIfFocusLeft();
     // Hidden window, view dropped: frees what the last preview left behind.
     void releaseMemory();
+    // Documents converted or unpacked first: the fallback view with “Preparing preview…”,
+    // then `view` with the result, or the fallback with a note why there is none.
+    void previewStarted();
+    void previewReady(const QString &view);
+    void previewFailed(const QString &path, const QString &note);
     void startOfficePreview();
     void startBookPreview(); // EPUB: the fallback view meanwhile, then the book as text
     // Font files: adds the current font to the app's fonts (the previous one goes).

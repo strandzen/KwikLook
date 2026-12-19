@@ -399,7 +399,7 @@ private Q_SLOTS:
 
     void officeDocumentBecomesAPdf()
     {
-        if (!Viewer::instance()->officePreviewsAvailable() || !OfficeConverter::sandboxSupported()) {
+        if (!Viewer::instance()->officePreviewsAvailable() || !Sandbox::supported()) {
             QSKIP("LibreOffice, kwiklook-sandbox or a kernel that can lock LibreOffice in is missing");
         }
         MainWindow main;

@@ -23,20 +23,8 @@ OfficeConverter::OfficeConverter(QObject *parent)
     , m_run(new SandboxRun(TimeoutMs, this))
 {
     connect(m_run, &SandboxRun::finished, this, [this](SandboxRun::End end, int exitCode) {
-        switch (end) {
-        case SandboxRun::End::Exited:
-            finish(exitCode, false);
-            break;
-        case SandboxRun::End::NoSandbox:
-            finish(Sandbox::ExitNoSandbox, false);
-            break;
-        case SandboxRun::End::TimedOut:
-            finish(-1, true);
-            break;
-        case SandboxRun::End::Failed:
-            finish(-1, false);
-            break;
-        }
+        // Not ended by itself (time limit, crash): exitCode is -1.
+        finish(end == SandboxRun::End::NoSandbox ? Sandbox::ExitNoSandbox : exitCode);
     });
 }
 
@@ -159,11 +147,6 @@ void OfficeConverter::removeStaleWork()
     }
 }
 
-bool OfficeConverter::sandboxSupported()
-{
-    return Sandbox::supported();
-}
-
 void OfficeConverter::cancel()
 {
     m_run->cancel(); // LibreOffice's processes with it
@@ -174,7 +157,7 @@ void OfficeConverter::cancel()
     m_path.clear();
 }
 
-void OfficeConverter::finish(int exitCode, bool timedOut)
+void OfficeConverter::finish(int exitCode)
 {
     if (m_path.isEmpty()) {
         return; // already finished (a start error, then the process's end)
@@ -182,7 +165,7 @@ void OfficeConverter::finish(int exitCode, bool timedOut)
     const QString path = m_path;
     const QString out = m_workDir + u"/out/"_s + QFileInfo(path).completeBaseName() + u".pdf"_s;
     const QString pdf = cachedPdf(path);
-    const bool ok = !timedOut && exitCode == 0 && QFileInfo::exists(out) && QFile::rename(out, pdf);
+    const bool ok = exitCode == 0 && QFileInfo::exists(out) && QFile::rename(out, pdf);
     if (!ok && exitCode != 0) {
         qCInfo(lcOffice) << "conversion failed, exit code" << exitCode << path;
     }

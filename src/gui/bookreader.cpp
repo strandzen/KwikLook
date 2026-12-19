@@ -18,18 +18,10 @@ BookReader::BookReader(QObject *parent)
     , m_run(new SandboxRun(TimeoutMs, this))
 {
     connect(m_run, &SandboxRun::finished, this, [this](SandboxRun::End end, int, const QByteArray &output) {
-        const QString path = m_path;
-        switch (end) {
-        case SandboxRun::End::NoSandbox:
-            Q_EMIT failed(path, Failure::NoSandbox);
-            break;
-        case SandboxRun::End::TimedOut:
-        case SandboxRun::End::Failed:
-            Q_EMIT failed(path, Failure::Unreadable);
-            break;
-        case SandboxRun::End::Exited:
-            build(path, output, m_generation); // the helper says how far it got in its output
-            break;
+        if (end == SandboxRun::End::Exited) {
+            build(m_path, output, m_generation); // the helper says how far it got in its output
+        } else {
+            Q_EMIT failed(m_path, end == SandboxRun::End::NoSandbox ? Failure::NoSandbox : Failure::Unreadable);
         }
     });
 }

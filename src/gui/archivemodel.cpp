@@ -8,7 +8,6 @@
 #include <KLocalizedString>
 
 #include <QCollator>
-#include <QCoreApplication>
 #include <QDateTime>
 #include <QFileInfo>
 #include <QLocale>
@@ -55,12 +54,7 @@ ArchiveModel::~ArchiveModel()
 
 QString ArchiveModel::helper()
 {
-    const QString local = QCoreApplication::applicationDirPath() + u"/kwiklook-archive"_s;
-    if (QFileInfo(local).isExecutable()) {
-        return local;
-    }
-    const QString installed = QStringLiteral(KWIKLOOK_LIBEXECDIR "/kwiklook-archive");
-    return QFileInfo(installed).isExecutable() ? installed : QString();
+    return Sandbox::helper(u"kwiklook-archive"_s);
 }
 
 QUrl ArchiveModel::source() const

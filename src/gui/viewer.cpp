@@ -16,6 +16,9 @@
 #include <malloc.h>
 #endif
 #include <cmath>
+#include <memory>
+#include <optional>
+#include <utility>
 
 #include <QCoreApplication>
 #include <QDeadlineTimer>
@@ -75,6 +78,19 @@ KConfigGroup stateGroup()
 {
     // Window state, not a setting: ~/.local/state/kwiklookstaterc.
     return KSharedConfig::openStateConfig()->group(u"Viewer"_s);
+}
+
+// The same for what is remembered across previews and restarts, saved under `key`.
+template<typename T>
+void remember(Viewer *viewer, T &field, const T &value, const char *key, void (Viewer::*changed)())
+{
+    if (field != value) {
+        field = value;
+        KConfigGroup group = stateGroup();
+        group.writeEntry(key, value);
+        group.sync();
+        (viewer->*changed)();
+    }
 }
 
 // Details read ahead still describe the file: same size and date (local files).
@@ -167,10 +183,7 @@ Viewer::Viewer(QObject *parent)
             return;
         }
         m_convertedPdf = pdf;
-        m_previewNote.clear();
-        m_previewBusy = false;
-        m_view = u"PdfView"_s;
-        Q_EMIT fileInfoChanged();
+        previewReady(u"PdfView"_s);
     });
     connect(m_book, &BookReader::finished, this, [this](const QString &path, const Epub::Book &book) {
         if (path != currentUrl().toLocalFile()) {
@@ -186,30 +199,17 @@ Viewer::Viewer(QObject *parent)
         if (!book.author.isEmpty()) {
             m_info.details.append({i18nc("@label of a book", "Author"), book.author});
         }
-        m_previewNote.clear();
-        m_previewBusy = false;
-        m_view = u"TextView"_s;
-        Q_EMIT fileInfoChanged();
+        previewReady(u"TextView"_s);
     });
     connect(m_book, &BookReader::failed, this, [this](const QString &path, BookReader::Failure failure) {
-        if (path != currentUrl().toLocalFile()) {
-            return;
-        }
-        m_previewBusy = false;
-        m_previewNote = failure == BookReader::Failure::NoSandbox
-            ? i18n("This system can't open books shut away from your files and the network, so books aren't previewed.")
-            : i18n("This book couldn't be read.");
-        Q_EMIT fileInfoChanged();
+        previewFailed(path, failure == BookReader::Failure::NoSandbox
+                          ? i18n("This system can't open books shut away from your files and the network, so books aren't previewed.")
+                          : i18n("This book couldn't be read."));
     });
     connect(m_office, &OfficeConverter::failed, this, [this](const QString &path, OfficeConverter::Failure failure) {
-        if (path != currentUrl().toLocalFile()) {
-            return;
-        }
-        m_previewBusy = false;
-        m_previewNote = failure == OfficeConverter::Failure::NoSandbox
-            ? i18n("This system can't run LibreOffice shut away from your files and the network, so office documents aren't previewed.")
-            : i18n("LibreOffice couldn't convert this document.");
-        Q_EMIT fileInfoChanged();
+        previewFailed(path, failure == OfficeConverter::Failure::NoSandbox
+                          ? i18n("This system can't run LibreOffice shut away from your files and the network, so office documents aren't previewed.")
+                          : i18n("LibreOffice couldn't convert this document."));
     });
 }
 
@@ -470,14 +470,36 @@ bool Viewer::officePreviewsAvailable() const
     return OfficeConverter::available();
 }
 
+void Viewer::previewStarted()
+{
+    m_previewBusy = true;
+    m_previewNote = i18n("Preparing preview…");
+    m_view = u"FallbackView"_s; // also for flat XML documents, which would show as text
+}
+
+void Viewer::previewReady(const QString &view)
+{
+    m_previewBusy = false;
+    m_previewNote.clear();
+    m_view = view;
+    Q_EMIT fileInfoChanged();
+}
+
+void Viewer::previewFailed(const QString &path, const QString &note)
+{
+    if (path == currentUrl().toLocalFile()) {
+        m_previewBusy = false;
+        m_previewNote = note;
+        Q_EMIT fileInfoChanged();
+    }
+}
+
 void Viewer::startBookPreview()
 {
     if (m_info.mimeType != u"application/epub+zip"_s || !m_info.exists || !currentUrl().isLocalFile()) {
         return;
     }
-    m_previewBusy = true;
-    m_previewNote = i18n("Preparing preview…");
-    m_view = u"FallbackView"_s;
+    previewStarted();
     m_book->read(currentUrl().toLocalFile());
 }
 
@@ -487,9 +509,7 @@ void Viewer::startOfficePreview()
         || !OfficeConverter::available()) {
         return;
     }
-    m_previewBusy = true;
-    m_previewNote = i18n("Preparing preview…");
-    m_view = u"FallbackView"_s; // also for flat XML documents, which would show as text
+    previewStarted();
     m_office->convert(currentUrl().toLocalFile()); // may answer at once (cached)
 }
 
@@ -549,14 +569,7 @@ bool Viewer::infoOpen() const
 
 void Viewer::setInfoOpen(bool open)
 {
-    if (open == m_infoOpen) {
-        return;
-    }
-    m_infoOpen = open;
-    KConfigGroup group = stateGroup();
-    group.writeEntry("InfoPanelOpen", open);
-    group.sync();
-    Q_EMIT infoOpenChanged();
+    remember(this, m_infoOpen, open, "InfoPanelOpen", &Viewer::infoOpenChanged);
 }
 
 qreal Viewer::mediaVolume() const
@@ -688,14 +701,7 @@ bool Viewer::pagesOpen() const
 
 void Viewer::setPagesOpen(bool open)
 {
-    if (open == m_pagesOpen) {
-        return;
-    }
-    m_pagesOpen = open;
-    KConfigGroup group = stateGroup();
-    group.writeEntry("PageSidebarOpen", open);
-    group.sync();
-    Q_EMIT pagesOpenChanged();
+    remember(this, m_pagesOpen, open, "PageSidebarOpen", &Viewer::pagesOpenChanged);
 }
 
 QString Viewer::sidebarTab() const
@@ -705,14 +711,7 @@ QString Viewer::sidebarTab() const
 
 void Viewer::setSidebarTab(const QString &tab)
 {
-    if (tab == m_sidebarTab) {
-        return;
-    }
-    m_sidebarTab = tab;
-    KConfigGroup group = stateGroup();
-    group.writeEntry("SidebarTab", tab);
-    group.sync();
-    Q_EMIT sidebarTabChanged();
+    remember(this, m_sidebarTab, tab, "SidebarTab", &Viewer::sidebarTabChanged);
 }
 
 bool Viewer::fileExists() const
@@ -848,22 +847,14 @@ void Viewer::readFileInfo(int generation)
         // QML takes its picture of the old view in the next frame; the switch follows
         // that frame (or a moment later: a covered window may get no frames).
         Q_EMIT aboutToSwitch();
-        auto shown = std::make_shared<bool>(false);
-        auto apply = [this, generation, shown, info = std::move(info)]() mutable {
-            if (!*shown && generation == m_generation) {
-                *shown = true;
-                showCurrent(std::move(info));
+        auto next = std::make_shared<std::optional<FileInfo>>(std::move(info));
+        const auto apply = [this, generation, next] { // the first of the two calls counts
+            if (auto info = std::exchange(*next, std::nullopt); info && generation == m_generation) {
+                showCurrent(std::move(*info));
             }
         };
-        auto connection = std::make_shared<QMetaObject::Connection>();
-        *connection = connect(window, &QQuickWindow::frameSwapped, this, [apply, connection]() mutable {
-            QObject::disconnect(*connection);
-            apply();
-        }, Qt::QueuedConnection);
-        QTimer::singleShot(100, this, [apply, connection]() mutable {
-            QObject::disconnect(*connection);
-            apply();
-        });
+        connect(window, &QQuickWindow::frameSwapped, this, apply, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
+        QTimer::singleShot(100, this, apply);
         window->update();
     });
     // Read ahead and unchanged since: no need to read it again.

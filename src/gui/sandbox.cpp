@@ -13,14 +13,19 @@ using namespace Qt::StringLiterals;
 
 Q_LOGGING_CATEGORY(lcSandbox, "kwiklook.sandbox")
 
+QString Sandbox::helper(const QString &name)
+{
+    for (const QString &dir : {QCoreApplication::applicationDirPath(), QStringLiteral(KWIKLOOK_LIBEXECDIR)}) {
+        if (const QString path = dir + u'/' + name; QFileInfo(path).isExecutable()) {
+            return path;
+        }
+    }
+    return {};
+}
+
 QString Sandbox::binary()
 {
-    const QString local = QCoreApplication::applicationDirPath() + u"/kwiklook-sandbox"_s;
-    if (QFileInfo(local).isExecutable()) {
-        return local;
-    }
-    const QString installed = QStringLiteral(KWIKLOOK_LIBEXECDIR "/kwiklook-sandbox");
-    return QFileInfo(installed).isExecutable() ? installed : QString();
+    return helper(u"kwiklook-sandbox"_s);
 }
 
 bool Sandbox::supported()

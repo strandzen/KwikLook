@@ -37,6 +37,8 @@ struct Listing {
 };
 
 Listing parse(const QByteArray &output);
+// A name as the helper escapes it (tab, line break, \), read back.
+QString unescaped(const QByteArray &field);
 
 // The path's parts, for the folder tree: "./docs/a.txt" → {"docs", "a.txt"}. A path
 // that leaves the archive ("../x", "/etc/x") stays one part, shown as written.

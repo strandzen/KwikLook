@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 strandzen <strandzen@gmail.com>
 #include "epub.h"
 
+#include "archivelisting.h"
+
 #include <QBuffer>
 #include <QDir>
 #include <QImageReader>
@@ -18,22 +20,6 @@ namespace Epub
 {
 namespace
 {
-// "a\tb" etc. as kwiklook-archive escapes names.
-QString unescaped(const QByteArray &text)
-{
-    QByteArray out;
-    out.reserve(text.size());
-    for (qsizetype i = 0; i < text.size(); ++i) {
-        if (text.at(i) == '\\' && i + 1 < text.size()) {
-            const char c = text.at(++i);
-            out += c == 't' ? '\t' : c == 'n' ? '\n' : c == 'r' ? '\r' : c;
-        } else {
-            out += text.at(i);
-        }
-    }
-    return QString::fromUtf8(out);
-}
-
 // The folder part of a path in the book, with its slash ("OEBPS/text/").
 QString folderOf(const QString &path)
 {
@@ -207,7 +193,6 @@ private:
             } else if (name == u"item") {
                 const QString id = a.value(u"id").toString();
                 m_hrefs.insert(id, resolve(folder, a.value(u"href").toString()));
-                m_types.insert(m_hrefs.value(id), a.value(u"media-type").toString());
                 const QStringList properties = a.value(u"properties").toString().split(u' ', Qt::SkipEmptyParts);
                 if (properties.contains(u"cover-image"_s)) {
                     m_coverId = id;
@@ -444,7 +429,6 @@ private:
     QString m_title;
     QString m_author;
     QHash<QString, QString> m_hrefs; // manifest id → path in the book
-    QHash<QString, QString> m_types;
     QStringList m_spine;
     QString m_coverId;
     QString m_navId;
@@ -473,7 +457,7 @@ Files parseHelperOutput(const QByteArray &output)
             if (!ok || size < 0 || at + size > output.size()) {
                 break; // cut short
             }
-            result.files.insert(unescaped(fields.at(2)), output.mid(at, size));
+            result.files.insert(ArchiveListing::unescaped(fields.at(2)), output.mid(at, size));
             at += size + 1; // the bytes and their line break
         } else if (fields.value(0) == "end" && fields.size() >= 4) {
             result.status = QString::fromUtf8(fields.at(3));

@@ -84,13 +84,7 @@ QMenu *FileMenus::openWithMenu()
         connect(action, &QAction::triggered, this, [this, url] {
             auto *job = new KIO::CommandLauncherJob(u"spectacle"_s, {u"--edit-existing"_s, url.toLocalFile()});
             job->setDesktopName(u"org.kde.spectacle"_s);
-            job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
-            connect(job, &KJob::result, this, [this](KJob *job) {
-                if (!job->error()) {
-                    Q_EMIT launched();
-                }
-            });
-            job->start();
+            start(job);
         });
     }
     if (!menu->actions().isEmpty()) {
@@ -110,13 +104,7 @@ void FileMenus::openWithDefault()
     }
     auto *job = new KIO::OpenUrlJob(m_url, mimeType());
     job->setRunExecutables(false); // a script opens in its editor, it doesn't run
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
-    connect(job, &KJob::result, this, [this](KJob *job) {
-        if (!job->error()) {
-            Q_EMIT launched();
-        }
-    });
-    job->start();
+    start(job);
 }
 
 void FileMenus::openWith(const QString &desktopEntry)
@@ -132,18 +120,23 @@ QString FileMenus::applicationIcon(const QString &desktopEntry)
     return service ? service->icon() : QString();
 }
 
-void FileMenus::launch(const QUrl &url, const QString &desktopEntry)
+void FileMenus::start(KJob *job)
 {
-    // No application: KIO asks which one (the standard “Open With” dialog).
-    auto *job = desktopEntry.isEmpty() ? new KIO::ApplicationLauncherJob : new KIO::ApplicationLauncherJob(KService::serviceByDesktopName(desktopEntry));
-    job->setUrls({url});
-    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
+    job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr)); // shows errors
     connect(job, &KJob::result, this, [this](KJob *job) {
         if (!job->error()) {
             Q_EMIT launched();
         }
     });
     job->start();
+}
+
+void FileMenus::launch(const QUrl &url, const QString &desktopEntry)
+{
+    // No application: KIO asks which one (the standard “Open With” dialog).
+    auto *job = desktopEntry.isEmpty() ? new KIO::ApplicationLauncherJob : new KIO::ApplicationLauncherJob(KService::serviceByDesktopName(desktopEntry));
+    job->setUrls({url});
+    start(job);
 }
 
 void FileMenus::showShare(QQuickItem *button)
@@ -207,15 +200,14 @@ void FileMenus::addLocalSend(QMenu *menu)
         if (app->exec().contains(QRegularExpression(u"%[fFuU]"_s))) {
             auto *appJob = new KIO::ApplicationLauncherJob(app);
             appJob->setUrls({QUrl::fromLocalFile(path)});
-            appJob->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
             job = appJob;
         } else {
             // No place for files in its command (the Arch package's): add the file at the end.
             auto *commandJob = new KIO::CommandLauncherJob(app->exec() + u' ' + KShell::quoteArg(path));
             commandJob->setDesktopName(app->desktopEntryName());
-            commandJob->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
             job = commandJob;
         }
+        job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
         connect(job, &KJob::result, this, [this](KJob *job) {
             if (job->error()) {
                 Q_EMIT message(i18n("Could not share the file: %1", job->errorString()));

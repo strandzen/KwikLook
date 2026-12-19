@@ -37,9 +37,6 @@ public:
 
     // LibreOffice (soffice) is installed and the sandbox helper is there.
     static bool available();
-    // The kernel lets the helper lock a program in (runs it once, then remembers).
-    static bool sandboxSupported();
-
     // Starts converting `path` (a local file) unless it's cached; emits converted() or
     // failed() for it, possibly before returning. Stops a running conversion.
     void convert(const QString &path);
@@ -58,7 +55,7 @@ Q_SIGNALS:
 
 private:
     QString cachedPdf(const QString &path) const;
-    void finish(int exitCode, bool timedOut);
+    void finish(int exitCode);
     void prune();
     void removeStaleWork();
     static void writeProfileSettings(const QString &file);

@@ -16,7 +16,10 @@ namespace Sandbox
 // Its exit code when the kernel's Landlock is too old to lock a program in.
 constexpr int ExitNoSandbox = 77;
 
-// Next to the binary in the build tree, else where it's installed; empty if missing.
+// One of our helper programs: next to the binary in the build tree, else where it's
+// installed; empty if missing.
+QString helper(const QString &name);
+// kwiklook-sandbox itself.
 QString binary();
 
 // The helper is there and this kernel can lock a program in (asked once).

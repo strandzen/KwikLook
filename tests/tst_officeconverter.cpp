@@ -5,6 +5,7 @@
 // Needs LibreOffice; skipped without it.
 
 #include "officeconverter.h"
+#include "sandbox.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -61,7 +62,7 @@ private Q_SLOTS:
         if (!OfficeConverter::available()) {
             QSKIP("LibreOffice or kwiklook-sandbox not found");
         }
-        if (!OfficeConverter::sandboxSupported()) {
+        if (!Sandbox::supported()) {
             QSKIP("this kernel's Landlock can't lock LibreOffice in");
         }
     }

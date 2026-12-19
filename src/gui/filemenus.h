@@ -10,6 +10,7 @@
 
 #include <memory>
 
+class KJob;
 class QMenu;
 
 namespace Purpose
@@ -67,6 +68,7 @@ Q_SIGNALS:
 
 private:
     void popup(QMenu *menu, QQuickItem *button);
+    void start(KJob *job); // launched() once it has worked
     void launch(const QUrl &url, const QString &desktopEntry);
     void addLocalSend(QMenu *menu);
     QString mimeType() const;

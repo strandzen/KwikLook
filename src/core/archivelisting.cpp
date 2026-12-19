@@ -6,7 +6,7 @@
 
 using namespace Qt::StringLiterals;
 
-namespace
+namespace ArchiveListing
 {
 QString unescaped(const QByteArray &field)
 {
@@ -23,10 +23,7 @@ QString unescaped(const QByteArray &field)
     }
     return QString::fromUtf8(out);
 }
-}
 
-namespace ArchiveListing
-{
 bool isArchive(const QString &mimeType)
 {
     static const QSet<QString> types = {
