@@ -224,7 +224,7 @@ Viewer *Viewer::instance()
 Viewer *Viewer::create(QQmlEngine *, QJSEngine *)
 {
     Viewer *viewer = instance();
-    // Owned by the application, not by the QML engine (see CLAUDE.md pitfalls).
+    // Owned by the application, not by the QML engine (see docs/pitfalls.md).
     QJSEngine::setObjectOwnership(viewer, QJSEngine::CppOwnership);
     return viewer;
 }

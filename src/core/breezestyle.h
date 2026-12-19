@@ -19,7 +19,7 @@ struct ShadowLayer {
  * The parts of the user's Breeze window decoration settings (breezerc, [Common])
  * that KwikLook's frameless window copies, so it looks like other windows.
  * Breeze offers no API for this; the shadow values were measured from real Breeze
- * windows (Plasma 6.8, 2026-11-18) and fitted, see CLAUDE.md.
+ * windows (Plasma 6.8, 2026-11-18) and fitted, see docs/pitfalls.md.
  */
 struct BreezeStyle {
     enum class ShadowSize { None, Small, Medium, Large, VeryLarge };

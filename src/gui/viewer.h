@@ -126,7 +126,7 @@ public:
     static constexpr auto InterfaceName = KwikLookDBus::ViewerInterface;
 
     // No default argument on purpose: a default-constructible QML_SINGLETON is
-    // built by the engine itself and create() is never called (see CLAUDE.md).
+    // built by the engine itself and create() is never called (see docs/pitfalls.md).
     explicit Viewer(QObject *parent);
 
     // The one viewer of the running app (also what QML gets).

@@ -387,7 +387,7 @@ Item {
             readonly property real pageWidth: fittedWidth * view.zoom
             // The width pages are rendered at: follows pageWidth once it has settled. Each
             // change re-renders every page and cancels renders still running, and Qt 6.12
-            // can crash on a cancel at the wrong moment (see CLAUDE.md, Known Pitfalls).
+            // can crash on a cancel at the wrong moment (see docs/pitfalls.md).
             // Meanwhile the last rendering is scaled.
             property real renderWidth: 0
             onPageWidthChanged: renderTimer.restart()

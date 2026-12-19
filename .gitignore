@@ -1,9 +1,10 @@
 # Build output
 build/
 
-# Local only: reference projects (read-only, see comp/README.md) and the to-do list
+# Local only: reference projects (read-only, see comp/README.md), the to-do list and what's done
 comp/
 Todo.md
+Done.md
 
 # Example files
 testfiles/

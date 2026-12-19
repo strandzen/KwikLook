@@ -47,7 +47,7 @@ jobs:
         run: dbus-run-session -- ctest --test-dir build/dev --output-on-failure --exclude-regex qmlsmoke
 
       # Only the smoke test gets one retry: Qt 6.12's image loader crashes now and then
-      # (CLAUDE.md, Known Pitfalls). Every other test must pass the first time.
+      # (docs/pitfalls.md). Every other test must pass the first time.
       - name: Smoke test
         run: dbus-run-session -- ctest --test-dir build/dev --output-on-failure --tests-regex qmlsmoke --repeat until-pass:2
 

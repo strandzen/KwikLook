@@ -50,7 +50,7 @@ Kirigami.ApplicationWindow {
     // them ready in Qt's image cache. Loaded as ImageView's stillImage loads them (the
     // cache key: address, sourceSize, autoTransform, fillMode); keep the two in step.
     // A slot takes its next picture only once the one it has is loaded: cancelling a
-    // load can crash Qt 6.12 (CLAUDE.md, Known Pitfalls). Nothing while hidden.
+    // load can crash Qt 6.12 (docs/pitfalls.md). Nothing while hidden.
     Item {
         visible: false
         Repeater {
@@ -255,7 +255,7 @@ Kirigami.ApplicationWindow {
                         // A closed preview frees its view a few seconds later (a decoded picture
                         // held 64 MB on a 4K screen, PDF pages, players). Not at once: pages
                         // still rendering would be cancelled (Qt 6.12's image loader can crash
-                        // on that, CLAUDE.md) and a quick reopen keeps it.
+                        // on that, docs/pitfalls.md) and a quick reopen keeps it.
                         active: root.visible || root.keepView
                     }
 

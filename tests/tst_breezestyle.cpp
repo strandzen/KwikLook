@@ -53,7 +53,7 @@ private Q_SLOTS:
 
     void relativePathIsNeverRead()
     {
-        // A bare name would resolve into the user's config folder (CLAUDE.md).
+        // A bare name would resolve into the user's config folder (docs/pitfalls.md).
         QCOMPARE(BreezeStyle::load(u"breezerc"_s), BreezeStyle());
     }
 

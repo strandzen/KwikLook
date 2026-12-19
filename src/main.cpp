@@ -220,7 +220,7 @@ int main(int argc, char *argv[])
 
     const int result = app.exec();
     placement.setLoaded(false);
-    viewer->finishRendering(); // before the engine goes: see Known Pitfalls, Qt PDF
+    viewer->finishRendering(); // before the engine goes: see docs/pitfalls.md, PDF
     if (restart) {
         restartViewer(); // returns only if it failed; the next preview starts one (D-Bus)
     }
