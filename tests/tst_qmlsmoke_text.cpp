@@ -27,21 +27,13 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         QStringList files;
         for (const QString &name : {QStringLiteral("a.cpp"), QStringLiteral("b.md")}) {
-            QFile f(dir.filePath(name));
-            QVERIFY(f.open(QIODevice::WriteOnly));
-            for (int i = 0; i < 200; ++i) {
-                f.write("int main() { return 0; } // a line of code\n");
-            }
-            files << f.fileName();
+            files << writeFile(dir.filePath(name), QByteArray("int main() { return 0; } // a line of code\n").repeated(200));
         }
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open(files, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open(files));
         QTRY_VERIFY(window->findChild<QQuickItem *>(QStringLiteral("textView")));
         // The text field has the focus (as after a click into it): ← → and Space
         // still belong to the preview.
@@ -68,7 +60,6 @@ private Q_SLOTS:
         QTRY_COMPARE(v->currentIndex(), 0);
         QTest::keyClick(window, Qt::Key_Space);
         QTRY_VERIFY(!window->isVisible());
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 
@@ -76,7 +67,6 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         // A shell script without an extension: coloured by its type, found from the content.
         QFile f(dir.filePath(u"run-me"_s));
@@ -87,9 +77,7 @@ private Q_SLOTS:
         }
         f.close();
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({f.fileName()}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({f.fileName()}));
         QQuickItem *area = nullptr;
         QTRY_VERIFY((area = window->findChild<QQuickItem *>(u"textArea"_s)));
         QObject *highlighter = area->findChild<QObject *>(u"highlighter"_s);
@@ -136,7 +124,6 @@ private Q_SLOTS:
                                     .arg(window->isVisible())));
         QCOMPARE(labels(), before);
         v->Close();
-        v->setWindow(nullptr);
     }
 
     // KDE's highlighter re-colours the next line a moment later when a line's folding
@@ -149,12 +136,7 @@ private Q_SLOTS:
         QVERIFY(window);
         QTemporaryDir dir;
         const auto write = [&dir](const QString &name, const QByteArray &text) {
-            QFile f(dir.filePath(name));
-            if (!f.open(QIODevice::WriteOnly)) {
-                return QString();
-            }
-            f.write(text);
-            return f.fileName();
+            return writeFile(dir.filePath(name), text);
         };
         QByteArray code;
         QByteArray python;
@@ -199,19 +181,13 @@ private Q_SLOTS:
         QVERIFY(web.listen(QHostAddress::LocalHost));
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
-        QFile f(dir.filePath(u"notes.md"_s));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write(u"# Title\n\nSome *text* and a [link](https://kde.org).\n\n![remote](http://127.0.0.1:%1/picture.png)\n\n<img src=\"http://127.0.0.1:%1/html.png\">\n"_s
+        const QString f = writeFile(dir.filePath(u"notes.md"_s), u"# Title\n\nSome *text* and a [link](https://kde.org).\n\n![remote](http://127.0.0.1:%1/picture.png)\n\n<img src=\"http://127.0.0.1:%1/html.png\">\n"_s
                     .arg(web.serverPort())
                     .toUtf8());
-        f.close();
         Viewer *v = Viewer::instance();
         KSharedConfig::openStateConfig()->group(u"FormattedView"_s).deleteGroup(); // all formatted
-        v->setWindow(window);
-        v->Open({f.fileName()}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({f}));
         QQuickItem *area = nullptr;
         QTRY_VERIFY((area = window->findChild<QQuickItem *>(u"textArea"_s)));
         QTRY_COMPARE(area->property("textFormat").toInt(), int(Qt::MarkdownText));
@@ -235,13 +211,10 @@ private Q_SLOTS:
         QCOMPARE(state.group(u"FormattedView"_s).readEntry("markdown", true), false);
         // The viewer is shared: leave a plain file current, or the next test's new
         // window renders notes.md first (and logs its refused pictures).
-        QFile plain(m_keptDir.filePath(u"after-markdown.txt"_s));
-        QVERIFY(plain.open(QIODevice::WriteOnly));
-        plain.close();
-        v->Open({plain.fileName()}, 0, QString(), QString());
+        const QString plain = writeFile(m_keptDir.filePath(u"after-markdown.txt"_s), {});
+        v->Open({plain}, 0, QString(), QString());
         QTRY_VERIFY(!toggle->isVisible());
         v->Close();
-        v->setWindow(nullptr);
         KSharedConfig::openStateConfig()->group(u"FormattedView"_s).deleteGroup();
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
@@ -252,22 +225,16 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         // Kept: the shared viewer may still load the picture after this test.
         QDir dir(m_keptDir.filePath(u"readme"_s));
         QVERIFY(dir.mkpath(u"."_s));
         QImage icon(8, 8, QImage::Format_RGB32);
         icon.fill(Qt::darkBlue);
         QVERIFY(icon.save(dir.filePath(u"icon.png"_s)));
-        QFile f(dir.filePath(u"README.md"_s));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("<div align=\"center\">\n    <img width=\"64\" src=\"icon.png\">\n    <h1><b>Project</b></h1>\n</div>\n\n"
+        const QString f = writeFile(dir.filePath(u"README.md"_s), "<div align=\"center\">\n    <img width=\"64\" src=\"icon.png\">\n    <h1><b>Project</b></h1>\n</div>\n\n"
                 "Intro text.\n\n## Features\n\nMore text.\n\n## Usage\n\nThe end.\n");
-        f.close();
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({f.fileName()}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({f}));
         QTRY_COMPARE(v->formattedKind(), u"markdown"_s);
         const bool wasFormatted = v->showFormatted();
         QQuickItem *textView = nullptr;
@@ -299,12 +266,9 @@ private Q_SLOTS:
         QDir other(m_keptDir.filePath(u"other"_s));
         QVERIFY(other.mkpath(u"."_s));
         QVERIFY(icon.save(other.filePath(u"logo.png"_s)));
-        QFile next(other.filePath(u"NEXT.md"_s));
-        QVERIFY(next.open(QIODevice::WriteOnly));
-        next.write("# Next\n\n![logo](logo.png)\n\nNext text.\n");
-        next.close();
+        const QString next = writeFile(other.filePath(u"NEXT.md"_s), "# Next\n\n![logo](logo.png)\n\nNext text.\n");
         v->setShowFormatted(true);
-        v->Open({f.fileName(), next.fileName()}, 0, QString(), QString());
+        v->Open({f, next}, 0, QString(), QString());
         QTRY_VERIFY(v->text().contains(u"The end."_s));
         v->Next();
         QTRY_VERIFY(v->text().contains(u"Next text."_s));
@@ -315,22 +279,15 @@ private Q_SLOTS:
         v->setShowFormatted(wasFormatted);
         QVERIFY2(main.warnings().isEmpty(), qPrintable(main.warnings()));
         v->Close();
-        v->setWindow(nullptr);
     }
 
     void findsInText()
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
-        QFile f(m_keptDir.filePath(u"fruit.txt"_s));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("apple banana\nApple cherry\napple\n");
-        f.close();
+        const QString f = writeFile(m_keptDir.filePath(u"fruit.txt"_s), "apple banana\nApple cherry\napple\n");
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({f.fileName()}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({f}));
         QTRY_VERIFY(window->findChild<QQuickItem *>(u"textArea"_s));
         QQuickItem *text = window->findChild<QQuickItem *>(u"textView"_s);
         QTRY_COMPARE(text->property("matches").toList().size(), 0);
@@ -373,7 +330,6 @@ private Q_SLOTS:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!window->isVisible());
         QCOMPARE(v->property("searchText").toString(), QString());
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 
@@ -385,15 +341,9 @@ private Q_SLOTS:
         });
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         const auto write = [&dir](const QString &name, const QByteArray &data) {
-            QFile f(dir.filePath(name));
-            if (f.open(QIODevice::WriteOnly)) {
-                f.write(data);
-            }
-            f.close();
-            return f.fileName();
+            return writeFile(dir.filePath(name), data);
         };
         const QStringList files{
             write(u"pic.svg"_s, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" fill=\"red\"/></svg>"),
@@ -404,9 +354,7 @@ private Q_SLOTS:
             write(u"people.vcf"_s, "BEGIN:VCARD\nVERSION:3.0\nFN:Ada Lovelace\nN:Lovelace;Ada;;;\nEND:VCARD\n"),
         };
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open(files, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open(files));
         // SVG: the picture; the toggle shows its text, and back.
         QTRY_VERIFY(window->findChild<QQuickItem *>(u"imageView"_s));
         QQuickItem *toggle = findItem(window, u"barViewMode"_s);
@@ -450,7 +398,6 @@ private Q_SLOTS:
         QTRY_VERIFY(window->findChild<QQuickItem *>(u"textArea"_s) && !window->findChild<QQuickItem *>(u"imageView"_s));
         QVERIFY(!v->showFormatted());
         v->Close();
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 
@@ -503,15 +450,9 @@ private Q_SLOTS:
         }
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         const auto write = [&dir](const QString &name, const QByteArray &data) {
-            const QString path = dir.filePath(u"book/"_s + name);
-            QDir().mkpath(QFileInfo(path).absolutePath());
-            QFile f(path);
-            if (f.open(QIODevice::WriteOnly)) {
-                f.write(data);
-            }
+            writeFile(dir.filePath(u"book/"_s + name), data);
         };
         write(u"mimetype"_s, "application/epub+zip");
         write(u"META-INF/container.xml"_s, "<container><rootfiles><rootfile full-path=\"book.opf\"/></rootfiles></container>");
@@ -534,9 +475,7 @@ private Q_SLOTS:
         QVERIFY(pack.waitForFinished(10000) && pack.exitCode() == 0);
 
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({dir.filePath(u"tiny.epub"_s)}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({dir.filePath(u"tiny.epub"_s)}));
         // Wait for the book itself: the view before it may have been a TextView too.
         QTRY_COMPARE_WITH_TIMEOUT(v->formattedKind(), u"book"_s, 10000);
         QCOMPARE(v->property("view").toString(), u"TextView"_s);
@@ -572,7 +511,6 @@ private Q_SLOTS:
         QTRY_VERIFY(!doc->resource(QTextDocument::ImageResource, QUrl(image)).isNull());
         QVERIFY2(main.warnings().isEmpty(), qPrintable(main.warnings()));
         v->Close();
-        v->setWindow(nullptr);
     }
 };
 

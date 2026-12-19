@@ -3,6 +3,7 @@
 // The viewer's state and signals, without a bus (plain windows for the hide timers).
 #include "gui/viewer.h"
 #include "kwiklooksettings.h"
+#include "testfiles.h"
 
 #include <QFile>
 #include <QImage>
@@ -116,12 +117,6 @@ private Q_SLOTS:
     }
 
     // The shown file going away while the preview is open: currentGone.
-    static void writeFile(const QString &path, const QByteArray &data = "text\n")
-    {
-        QFile f(path);
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write(data);
-    }
     static void openAndRead(Viewer &v, const QStringList &paths)
     {
         v.Open(paths, 0, u"s"_s, QString());
@@ -237,9 +232,7 @@ private Q_SLOTS:
         const QString txt = dir.filePath(u"a.txt"_s);
         const QString html = dir.filePath(u"b.html"_s);
         for (const QString &path : {txt, html}) {
-            QFile f(path);
-            QVERIFY(f.open(QIODevice::WriteOnly));
-            f.write("hello");
+            writeFile(path, "hello");
         }
         Viewer v(nullptr);
         v.Open({txt, html}, 0, QString(), QString());

@@ -13,6 +13,7 @@
 #include "gui/thumbnailprovider.h"
 #include "gui/viewer.h"
 #include "kwiklooksettings.h"
+#include "testfiles.h"
 
 #include <KLocalizedQmlContext>
 
@@ -57,14 +58,12 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 #include <QtQml/qqmlextensionplugin.h>
 
 Q_IMPORT_QML_PLUGIN(kwiklookPlugin)
 
 using namespace Qt::StringLiterals;
-
-// A 4×4 GIF with two frames (red, blue), made with ImageMagick: Qt can't write animated GIFs.
-inline const QByteArray TwoFrameGif = QByteArray::fromRawData("\x47\x49\x46\x38\x39\x61\x04\x00\x04\x00\xf0\x00\x00\xff\x00\x00\x00\x00\x00\x21\xff\x0b\x4e\x45\x54\x53\x43\x41\x50\x45\x32\x2e\x30\x03\x01\x00\x00\x00\x21\xf9\x04\x00\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x04\x00\x04\x00\x00\x02\x04\x84\x8f\x09\x05\x00\x21\xf9\x04\x00\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x04\x00\x04\x00\x80\x00\x00\xff\x00\x00\x00\x02\x04\x84\x8f\x09\x05\x00\x3b", 95);
 
 // The preview window as the app loads it, collecting QML warnings.
 struct MainWindow {
@@ -80,6 +79,24 @@ struct MainWindow {
             errors << w;
         });
         engine.loadFromModule("kwiklook", "Main");
+    }
+    ~MainWindow()
+    {
+        if (m_opened) {
+            Viewer::instance()->setWindow(nullptr);
+        }
+    }
+    // Opens the files in this window (until the end of the test) and waits for it to show.
+    bool open(const QStringList &files)
+    {
+        if (!window()) {
+            return false;
+        }
+        if (!std::exchange(m_opened, true)) {
+            Viewer::instance()->setWindow(window());
+        }
+        Viewer::instance()->Open(files, 0, QString(), QString());
+        return QTest::qWaitForWindowExposed(window());
     }
     QObject *root() const
     {
@@ -97,9 +114,11 @@ struct MainWindow {
         }
         return lines.join(u'\n');
     }
+
+private:
+    bool m_opened = false;
 };
 
-// Items a Repeater or Loader made aren't QObject children of the window: walk the items.
 // A three-page PDF with bookmarks (QPdfWriter writes none): “Chapter 1” (page 1, top)
 // with “Section 1.1” (page 1, 400 points down), “Chapter 2” (page 3, top).
 inline void writeBookmarkedPdf(const QString &path)
@@ -127,10 +146,7 @@ inline void writeBookmarkedPdf(const QString &path)
         data += QByteArray::number(offset).rightJustified(10, '0') + " 00000 n \n";
     }
     data += "trailer\n<< /Size " + QByteArray::number(objects.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + QByteArray::number(xref) + "\n%%EOF\n";
-    QFile file(path);
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(data);
-    }
+    writeFile(path, data);
 }
 
 // Items below `root` with this object name, Repeater and ListView rows included.
@@ -148,6 +164,7 @@ inline QList<QQuickItem *> itemsNamed(QQuickItem *root, const QString &name)
     return found;
 }
 
+// Items a Repeater or Loader made aren't QObject children of the window: walk the items.
 inline QQuickItem *findItem(QQuickWindow *window, const QString &name)
 {
     QList<QQuickItem *> todo{window->contentItem()};

@@ -3,6 +3,7 @@
 // Reading the Breeze settings, and the shadow made from them.
 #include "breezestyle.h"
 #include "shadowimage.h"
+#include "testfiles.h"
 
 #include <QFile>
 #include <QTemporaryDir>
@@ -18,13 +19,7 @@ class TstBreezeStyle : public QObject
 
     QString writeRc(const QByteArray &contents)
     {
-        const QString path = m_dir.filePath(u"breezerc"_s); // absolute, never the user's
-        QFile f(path);
-        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            qFatal("cannot write %s", qPrintable(path));
-        }
-        f.write(contents);
-        return path;
+        return writeFile(m_dir.filePath(u"breezerc"_s), contents); // absolute, never the user's
     }
 
     // Darkening `d` pixels outside the window edge: shadow alpha at that pixel.

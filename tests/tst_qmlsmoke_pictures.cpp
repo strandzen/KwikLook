@@ -33,8 +33,7 @@ private Q_SLOTS:
         img.fill(Qt::green);
         QVERIFY(img.save(path));
         Viewer::instance()->setInfoOpen(true);
-        Viewer::instance()->setWindow(main.window()); // the view loads only while shown
-        Viewer::instance()->Open({path}, 0, QString(), QString());
+        QVERIFY(main.open({path}));
         QObject *root = main.root();
         QTRY_VERIFY(root->findChild<QQuickItem *>(QStringLiteral("imageView")));
         QTRY_VERIFY(root->findChild<QQuickItem *>(QStringLiteral("infoPanel")));
@@ -42,7 +41,6 @@ private Q_SLOTS:
         Viewer::instance()->setInfoOpen(false);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
         Viewer::instance()->Close();
-        Viewer::instance()->setWindow(nullptr);
     }
 
     // Vector pictures fill the view (drawn again at that size); small pixel pictures stay
@@ -54,10 +52,7 @@ private Q_SLOTS:
         QVERIFY(window);
         QTemporaryDir dir;
         const QString svg = dir.filePath(u"small.svg"_s);
-        QFile f(svg);
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("<svg xmlns=\"http:/" "/www.w3.org/2000/svg\" width=\"100\" height=\"50\"><rect width=\"100\" height=\"50\" fill=\"teal\"/></svg>");
-        f.close();
+        writeFile(svg, "<svg xmlns=\"http:/" "/www.w3.org/2000/svg\" width=\"100\" height=\"50\"><rect width=\"100\" height=\"50\" fill=\"teal\"/></svg>");
         const QString png = dir.filePath(u"small.png"_s);
         QImage img(100, 50, QImage::Format_RGB32);
         img.fill(Qt::darkCyan);
@@ -86,14 +81,9 @@ private Q_SLOTS:
         MainWindow main;
         QObject *root = main.root();
         // Kept until the end: the viewer still points at it when the next test starts.
-        QFile gif(m_keptDir.filePath(u"moving.gif"_s));
-        QVERIFY(gif.open(QIODevice::WriteOnly));
-        gif.write(TwoFrameGif);
-        gif.close();
+        const QString gif = writeFile(m_keptDir.filePath(u"moving.gif"_s), TwoFrameGif);
         Viewer *v = Viewer::instance();
-        v->setWindow(main.window());
-        v->Open({gif.fileName()}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(main.window()));
+        QVERIFY(main.open({gif}));
         QQuickItem *animated = nullptr;
         QTRY_VERIFY((animated = root->findChild<QQuickItem *>(u"animatedImage"_s)));
         QTRY_COMPARE(animated->property("frameCount").toInt(), 2);
@@ -105,7 +95,6 @@ private Q_SLOTS:
         v->Close();
         QTRY_VERIFY(gone.isNull() || gone->property("paused").toBool());
         QTRY_VERIFY_WITH_TIMEOUT(gone.isNull(), 10000);
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 
@@ -115,7 +104,6 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         QStringList files;
         for (const QSize size : {QSize(64, 48), QSize(4000, 3000), QSize(120, 90)}) {
@@ -125,9 +113,7 @@ private Q_SLOTS:
             QVERIFY(picture.save(files.last()));
         }
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open(files, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open(files));
         // Repeater rows aren't children of the window: walk the items (hidden ones too).
         QList<QObject *> slots;
         QList<QQuickItem *> todo{window->contentItem()};
@@ -171,14 +157,12 @@ private Q_SLOTS:
         for (QObject *slot : slots) {
             QTRY_COMPARE(slot->property("source").toUrl(), QUrl());
         }
-        v->setWindow(nullptr);
     }
 
     void zoomsPicturesTextAndPdf()
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         QStringList files;
         for (const QString &name : {u"big.png"_s, u"big2.png"_s}) {
@@ -187,11 +171,8 @@ private Q_SLOTS:
             QVERIFY(img.save(dir.filePath(name)));
             files << dir.filePath(name);
         }
-        QFile text(dir.filePath(u"a.txt"_s));
-        QVERIFY(text.open(QIODevice::WriteOnly));
-        text.write(QByteArray("some text\n").repeated(50));
-        text.close();
-        files << text.fileName() << text.fileName();
+        const QString text = writeFile(dir.filePath(u"a.txt"_s), QByteArray("some text\n").repeated(50));
+        files << text << text;
         const QString pdf = dir.filePath(u"doc.pdf"_s);
         {
             QPdfWriter writer(pdf);
@@ -212,9 +193,7 @@ private Q_SLOTS:
         QVERIFY(indicator);
 
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open(files, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open(files));
 
         // Picture: fitted first; Ctrl+wheel zooms in, the indicator shows, Ctrl+0 fits again.
         QQuickItem *image = nullptr;
@@ -288,7 +267,6 @@ private Q_SLOTS:
         QVERIFY(v->finishRendering()); // the engine goes next: see Viewer::finishRendering()
         v->Close();
         QCOMPARE(v->property("textZoom").toReal(), 1.0);
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 };

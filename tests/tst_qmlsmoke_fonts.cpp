@@ -31,17 +31,11 @@ private Q_SLOTS:
         }
         const QString fontPath = it.next();
         // Not a font, though named like one: the fallback view.
-        QFile broken(m_keptDir.filePath(u"broken.ttf"_s));
-        QVERIFY(broken.open(QIODevice::WriteOnly));
-        broken.write(QByteArray(4096, '\x01'));
-        broken.close();
+        const QString broken = writeFile(m_keptDir.filePath(u"broken.ttf"_s), QByteArray(4096, '\x01'));
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({fontPath, broken.fileName()}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({fontPath, broken}));
         QTRY_VERIFY(window->findChild<QQuickItem *>(u"fontView"_s));
         QVERIFY(!v->fontPreview()->family().isEmpty());
         QQuickItem *sample = findItem(window, u"fontSample"_s); // a Repeater row
@@ -88,7 +82,6 @@ private Q_SLOTS:
         v->Close();
         QCOMPARE(v->fontPreview()->property("sampleText").toString(), QString());
         QCOMPARE(v->fontPreview()->property("sampleSize").toInt(), 36);
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 
@@ -118,11 +111,8 @@ private Q_SLOTS:
         });
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({fontPath}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({fontPath}));
         QTRY_VERIFY(window->findChild<QQuickItem *>(u"fontView"_s));
         QVERIFY(!v->fontPreview()->installed());
         QQuickItem *button = findItem(window, u"installFont"_s);
@@ -136,7 +126,6 @@ private Q_SLOTS:
         QVERIFY(v->fontPreview()->installed());
         QTRY_VERIFY(findItem(window, u"fontInstalled"_s)->isVisible());
         v->Close();
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 };

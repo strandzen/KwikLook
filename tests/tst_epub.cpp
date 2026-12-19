@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // SPDX-FileCopyrightText: 2026 strandzen <strandzen@gmail.com>
 #include "epub.h"
+#include "testfiles.h"
 
 #include <QDir>
 #include <QFile>
@@ -21,11 +22,7 @@ class TstEpub : public QObject
 
     void write(const QString &path, const QByteArray &data)
     {
-        const QString full = m_dir.filePath(u"book/"_s + path);
-        QDir().mkpath(QFileInfo(full).absolutePath());
-        QFile f(full);
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write(data);
+        writeFile(m_dir.filePath(u"book/"_s + path), data);
     }
     void picture(const QString &path, const QSize &size, Qt::GlobalColor colour)
     {

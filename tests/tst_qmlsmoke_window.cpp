@@ -38,8 +38,7 @@ private Q_SLOTS:
         QVERIFY(file.open());
         file.write(QByteArray(3000, '\x07')); // binary: no view of its own
         file.flush();
-        Viewer::instance()->setWindow(main.window()); // the view loads only while shown
-        Viewer::instance()->Open({file.fileName()}, 0, QString(), QString());
+        QVERIFY(main.open({file.fileName()}));
         QTRY_COMPARE(Viewer::instance()->view(), QStringLiteral("FallbackView"));
         QTRY_VERIFY(main.root()->findChild<QQuickItem *>(QStringLiteral("fallbackView")));
         // One file: no position in the corner.
@@ -49,7 +48,6 @@ private Q_SLOTS:
         QVERIFY(!main.root()->findChild<QQuickItem *>(u"installAppImage"_s)->isVisible());
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
         Viewer::instance()->Close();
-        Viewer::instance()->setWindow(nullptr);
     }
 
     void offersAppImageManagerForAppImages()
@@ -62,8 +60,7 @@ private Q_SLOTS:
         QByteArray header("\x7f" "ELF\x02\x01\x01\x00" "AI\x02", 11);
         file.write(header + QByteArray(4000, '\0'));
         file.close();
-        Viewer::instance()->setWindow(main.window()); // the view loads only while shown
-        Viewer::instance()->Open({file.fileName()}, 0, QString(), QString());
+        QVERIFY(main.open({file.fileName()}));
         QTRY_COMPARE(Viewer::instance()->mimeType(), u"application/vnd.appimage"_s);
         QTRY_COMPARE(Viewer::instance()->view(), u"FallbackView"_s);
         QQuickItem *button = nullptr;
@@ -75,7 +72,6 @@ private Q_SLOTS:
         QTest::qWait(200);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
         Viewer::instance()->Close();
-        Viewer::instance()->setWindow(nullptr);
     }
 
     // The shown file goes away: the view stays, the note shows over it.
@@ -84,12 +80,8 @@ private Q_SLOTS:
         MainWindow main;
         QTemporaryDir dir;
         const QString path = dir.filePath(u"notes.txt"_s);
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("some text\n");
-        file.close();
-        Viewer::instance()->setWindow(main.window()); // the view loads only while shown
-        Viewer::instance()->Open({path}, 0, QString(), QString());
+        writeFile(path, "some text\n");
+        QVERIFY(main.open({path}));
         QObject *root = main.root();
         QTRY_VERIFY(root->findChild<QQuickItem *>(u"textView"_s));
         QQuickItem *note = root->findChild<QQuickItem *>(u"goneMessage"_s);
@@ -100,7 +92,6 @@ private Q_SLOTS:
         QVERIFY(root->findChild<QQuickItem *>(u"textView"_s)); // still shown
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
         Viewer::instance()->Close();
-        Viewer::instance()->setWindow(nullptr);
     }
 
     // Position and zoom share one box in the corner: “7 / 30 | 90%” while both show;
@@ -154,10 +145,7 @@ private Q_SLOTS:
         img.fill(Qt::darkGreen);
         QVERIFY(img.save(pic));
         const QString txt = dir.filePath(u"notes.txt"_s);
-        QFile f(txt);
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("text");
-        f.close();
+        writeFile(txt, "text");
         Viewer *v = Viewer::instance();
         KwikLookSettings *settings = KwikLookSettings::self();
         auto cleanup = qScopeGuard([v, settings] {
@@ -209,19 +197,13 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         QStringList files;
         for (const QString &name : {u"a.txt"_s, u"b.txt"_s}) {
-            QFile f(dir.filePath(name));
-            QVERIFY(f.open(QIODevice::WriteOnly));
-            f.write("text of " + name.toUtf8() + "\n");
-            files << f.fileName();
+            files << writeFile(dir.filePath(name), "text of " + name.toUtf8() + "\n");
         }
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open(files, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open(files));
         QTRY_COMPARE(v->text(), u"text of a.txt\n"_s);
         QTRY_VERIFY(!v->switching());
         QSignalSpy aboutToSwitch(v, &Viewer::aboutToSwitch);
@@ -245,18 +227,13 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         QStringList files;
         for (const QString &name : {u"a.txt"_s, u"b.txt"_s, u"c.txt"_s}) {
-            QFile f(dir.filePath(name));
-            QVERIFY(f.open(QIODevice::WriteOnly));
-            files << f.fileName();
+            files << writeFile(dir.filePath(name), {});
         }
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open(files, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open(files));
         QTRY_VERIFY(window->findChild<QQuickItem *>(u"textArea"_s));
         QVERIFY(findItem(window, u"barIndexSheet"_s)->isVisible());
         // Ctrl+Enter: the sheet, on the current file, with the keyboard.
@@ -290,7 +267,6 @@ private Q_SLOTS:
         QVERIFY(!v->property("indexOpen").toBool());
         QVERIFY(!findItem(window, u"barIndexSheet"_s)->isVisible());
         v->Close();
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 
@@ -305,22 +281,16 @@ private Q_SLOTS:
         }
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
-        QDir().mkpath(dir.filePath(u"tree/project/src"_s));
         for (const auto &[name, data] : {std::pair{u"project/readme.md"_s, QByteArray("# Project\n")}, std::pair{u"project/src/main.cpp"_s, QByteArray(2048, ' ')}}) {
-            QFile f(dir.filePath(u"tree/"_s + name));
-            QVERIFY(f.open(QIODevice::WriteOnly));
-            f.write(data);
+            writeFile(dir.filePath(u"tree/"_s + name), data);
         }
         QProcess pack;
         pack.setWorkingDirectory(dir.filePath(u"tree"_s));
         pack.start(bsdtar, {u"--format"_s, u"zip"_s, u"-cf"_s, dir.filePath(u"project.zip"_s), u"project"_s});
         QVERIFY(pack.waitForFinished(10000) && pack.exitCode() == 0);
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({dir.filePath(u"project.zip"_s)}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({dir.filePath(u"project.zip"_s)}));
         QQuickItem *view = nullptr;
         QTRY_VERIFY((view = window->findChild<QQuickItem *>(u"archiveView"_s)));
         QObject *model = view->findChild<QObject *>(u"archiveModel"_s);
@@ -356,7 +326,6 @@ private Q_SLOTS:
         QVERIFY2(shown.contains(u"readme.md"_s) && shown.contains(u"src"_s), qPrintable(shown.join(u", "_s)));
         QVERIFY(window->findChild<QQuickItem *>(u"archiveMessage"_s)->property("text").toString().isEmpty());
         v->Close();
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 
@@ -375,10 +344,8 @@ private Q_SLOTS:
         QVERIFY(window);
         Viewer *v = Viewer::instance();
         v->setWindow(window);
-        QFile f(m_keptDir.filePath(u"bar.txt"_s));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.close();
-        v->Open({f.fileName()}, 0, QString(), QString());
+        const QString f = writeFile(m_keptDir.filePath(u"bar.txt"_s), {});
+        v->Open({f}, 0, QString(), QString());
         QVERIFY(QTest::qWaitForWindowExposed(window));
         QTRY_VERIFY(findItem(window, u"barCopyPath"_s));
         QVERIFY(findItem(window, u"barOpen"_s));
@@ -488,9 +455,7 @@ private Q_SLOTS:
             QSKIP("LocalSend isn't installed");
         }
         const QString txt = m_keptDir.filePath(u"share.txt"_s);
-        QFile f(txt);
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.close();
+        writeFile(txt, {});
         FileMenus menus;
         menus.setProperty("url", QUrl::fromLocalFile(txt));
         menus.setProperty("mimeType", u"text/plain"_s);

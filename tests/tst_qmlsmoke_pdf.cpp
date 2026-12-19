@@ -27,7 +27,6 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         const QString pdf = dir.filePath(QStringLiteral("doc.pdf"));
         {
@@ -37,21 +36,15 @@ private Q_SLOTS:
             writer.newPage();
             painter.drawText(QPointF(100, 100), QStringLiteral("Page two"));
         }
-        QFile other(dir.filePath(QStringLiteral("other.bin")));
-        QVERIFY(other.open(QIODevice::WriteOnly));
-        other.write(QByteArray(100, '\x01'));
-        other.close();
+        const QString other = writeFile(dir.filePath(QStringLiteral("other.bin")), QByteArray(100, '\x01'));
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({pdf, other.fileName()}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({pdf, other}));
         QTRY_VERIFY(window->findChild<QQuickItem *>(QStringLiteral("pdfView")));
         QTest::qWait(500); // pages render
         QTest::keyClick(window, Qt::Key_Right);
         QTRY_COMPARE(v->currentIndex(), 1);
         QVERIFY(v->finishRendering()); // the engine goes next: see Viewer::finishRendering()
         v->Close();
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 
@@ -59,7 +52,6 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         const QString pdf = dir.filePath(u"three.pdf"_s);
         const QString single = dir.filePath(u"one.pdf"_s);
@@ -81,9 +73,7 @@ private Q_SLOTS:
         Viewer *v = Viewer::instance();
         const bool wasOpen = v->pagesOpen();
         v->setPagesOpen(false);
-        v->setWindow(window);
-        v->Open({pdf, single}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({pdf, single}));
         QQuickItem *pdfView = nullptr;
         QTRY_VERIFY((pdfView = window->findChild<QQuickItem *>(u"pdfView"_s)));
         QTRY_COMPARE(pdfView->property("pageCount").toInt(), 3);
@@ -118,7 +108,6 @@ private Q_SLOTS:
         QTRY_VERIFY(!overview->isVisible());
         QVERIFY(v->finishRendering());
         v->Close();
-        v->setWindow(nullptr);
         v->setPagesOpen(wasOpen);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
@@ -127,7 +116,6 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         const QString pdf = dir.filePath(u"book.pdf"_s);
         writeBookmarkedPdf(pdf);
@@ -151,9 +139,7 @@ private Q_SLOTS:
         const QString wasTab = v->sidebarTab();
         v->setPagesOpen(false);
         v->setSidebarTab(u"contents"_s);
-        v->setWindow(window);
-        v->Open({pdf, md.fileName(), single}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({pdf, md.fileName(), single}));
 
         // The PDF's bookmarks, flattened.
         QQuickItem *pdfView = nullptr;
@@ -249,7 +235,6 @@ private Q_SLOTS:
         QTRY_VERIFY(!window->findChild<QQuickItem *>(u"pageOverview"_s)->isVisible());
         QVERIFY(v->finishRendering());
         v->Close();
-        v->setWindow(nullptr);
         v->setPagesOpen(wasOpen);
         v->setSidebarTab(wasTab);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
@@ -259,12 +244,8 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
-        QFile txt(dir.filePath(u"list.txt"_s));
-        QVERIFY(txt.open(QIODevice::WriteOnly));
-        txt.write("one apple\n");
-        txt.close();
+        const QString txt = writeFile(dir.filePath(u"list.txt"_s), "one apple\n");
         const QString pdf = dir.filePath(u"fruit.pdf"_s);
         {
             QPdfWriter writer(pdf);
@@ -277,9 +258,7 @@ private Q_SLOTS:
             painter.drawText(QPointF(100, 400), u"apple tree"_s);
         }
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({txt.fileName(), pdf}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({txt, pdf}));
         QTRY_VERIFY(window->findChild<QQuickItem *>(u"textArea"_s));
         v->setProperty("searchOpen", true);
         v->setProperty("searchText", u"apple"_s);
@@ -317,7 +296,6 @@ private Q_SLOTS:
         QCOMPARE(search->property("currentPage").toInt(), 0);
         QVERIFY(v->finishRendering());
         v->Close();
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 
@@ -325,7 +303,6 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         QTemporaryDir dir;
         const QString pdf = dir.filePath(u"pages.pdf"_s);
         {
@@ -339,9 +316,7 @@ private Q_SLOTS:
             }
         }
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({pdf}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({pdf}));
         QQuickItem *pdfView = nullptr;
         QTRY_VERIFY((pdfView = window->findChild<QQuickItem *>(u"pdfView"_s)));
         QTRY_VERIFY(pdfView->property("zoomPercent").toInt() > 0);
@@ -394,7 +369,6 @@ private Q_SLOTS:
         QVERIFY(area->clip());
         QVERIFY(v->finishRendering()); // the engine goes next: see Viewer::finishRendering()
         v->Close();
-        v->setWindow(nullptr);
     }
 
     void officeDocumentBecomesAPdf()
@@ -404,21 +378,15 @@ private Q_SLOTS:
         }
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         // A new name each run: not in the converter's cache yet.
-        QFile doc(m_keptDir.filePath(u"report-%1.fodt"_s.arg(QDateTime::currentMSecsSinceEpoch())));
-        QVERIFY(doc.open(QIODevice::WriteOnly));
-        doc.write(R"(<?xml version="1.0" encoding="UTF-8"?>
+        const QString doc = writeFile(m_keptDir.filePath(u"report-%1.fodt"_s.arg(QDateTime::currentMSecsSinceEpoch())), R"(<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
  office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
  <office:body><office:text><text:p>Quarterly report</text:p></office:text></office:body></office:document>
 )");
-        doc.close();
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({doc.fileName()}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({doc}));
         // Meanwhile: the fallback view with “Preparing preview…”.
         QTRY_VERIFY(v->previewBusy());
         QVERIFY2(window->findChild<QQuickItem *>(u"fallbackView"_s), qPrintable(v->view()));
@@ -431,7 +399,6 @@ private Q_SLOTS:
         QTest::qWait(300);
         QVERIFY(v->finishRendering());
         v->Close();
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 };

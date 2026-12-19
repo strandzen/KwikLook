@@ -46,24 +46,19 @@ private Q_SLOTS:
 
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         KwikLookSettings::self()->setAutoplayMedia(false);
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({flac}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({flac}));
         QQuickItem *cover = nullptr;
         QTRY_VERIFY((cover = window->findChild<QQuickItem *>(u"cover"_s)));
         QTRY_VERIFY_WITH_TIMEOUT(cover->property("hasThumbnail").toBool(), 15000);
         v->Close();
-        v->setWindow(nullptr);
     }
 
     void playsAudio()
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
         // Two seconds of silence as WAV (16-bit mono, 8 kHz).
         QFile wav(m_keptDir.filePath(u"silence.wav"_s));
         QVERIFY(wav.open(QIODevice::WriteOnly));
@@ -77,9 +72,7 @@ private Q_SLOTS:
         KwikLookSettings::self()->setAutoplayMedia(true);
         KwikLookSettings::self()->setStartMuted(true); // silent anyway: nothing on the speakers
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({wav.fileName()}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({wav.fileName()}));
         QObject *player = nullptr;
         QTRY_VERIFY((player = window->findChild<QObject *>(u"mediaPlayer"_s)));
         QTRY_VERIFY(player->property("duration").toLongLong() > 1900);
@@ -116,7 +109,6 @@ private Q_SLOTS:
         KConfig state(KSharedConfig::openStateConfig()->name(), KConfig::SimpleConfig, QStandardPaths::GenericStateLocation); // read from disk
         QCOMPARE(state.group(u"Viewer"_s).readEntry("MediaVolume", 1.0), 0.5);
         v->setMediaVolume(1);
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 
@@ -124,15 +116,9 @@ private Q_SLOTS:
     {
         MainWindow main;
         QQuickWindow *window = main.window();
-        QVERIFY(window);
-        QFile file(m_keptDir.filePath(u"fullscreen.txt"_s));
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("text\n");
-        file.close();
+        const QString file = writeFile(m_keptDir.filePath(u"fullscreen.txt"_s), "text\n");
         Viewer *v = Viewer::instance();
-        v->setWindow(window);
-        v->Open({file.fileName()}, 0, QString(), QString());
-        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(main.open({file}));
         QQuickItem *bar = window->findChild<QQuickItem *>(u"titleBar"_s);
         QVERIFY(bar);
         // (Videos go fullscreen; the window's behaviour doesn't depend on the view.)
@@ -148,12 +134,11 @@ private Q_SLOTS:
         QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
         v->Close();
         QVERIFY(!window->isVisible());
-        v->Open({file.fileName()}, 0, QString(), QString());
+        v->Open({file}, 0, QString(), QString());
         QVERIFY(QTest::qWaitForWindowExposed(window));
         QCOMPARE(window->visibility(), QWindow::Windowed);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!window->isVisible());
-        v->setWindow(nullptr);
         QVERIFY2(main.errors.isEmpty(), qPrintable(main.warnings()));
     }
 };

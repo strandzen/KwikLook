@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // SPDX-FileCopyrightText: 2026 strandzen <strandzen@gmail.com>
 #include "archivelisting.h"
+#include "testfiles.h"
 
 #include <QDir>
 #include <QFile>
@@ -29,11 +30,7 @@ class TstArchiveListing : public QObject
     }
     void write(const QString &relative, const QByteArray &data)
     {
-        const QString path = m_dir.filePath(u"tree/"_s + relative);
-        QDir().mkpath(QFileInfo(path).path());
-        QFile f(path);
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write(data);
+        writeFile(m_dir.filePath(u"tree/"_s + relative), data);
     }
     void pack(const QString &name, const QStringList &options)
     {
@@ -166,11 +163,8 @@ private Q_SLOTS:
         pack(u"whole.zip"_s, {u"--format"_s, u"zip"_s});
         QFile whole(m_dir.filePath(u"whole.zip"_s));
         QVERIFY(whole.open(QIODevice::ReadOnly));
-        QFile half(m_dir.filePath(u"half.zip"_s));
-        QVERIFY(half.open(QIODevice::WriteOnly));
-        half.write(whole.read(whole.size() / 2));
-        half.close();
-        const auto damaged = list(half.fileName());
+        const QString half = writeFile(m_dir.filePath(u"half.zip"_s), whole.read(whole.size() / 2));
+        const auto damaged = list(half);
         QVERIFY(damaged.status == u"error"_s || damaged.status == u"ok"_s); // never a crash or hang
         const auto missing = list(m_dir.filePath(u"nothing-here.zip"_s));
         QCOMPARE(missing.status, u"error"_s);

@@ -6,6 +6,7 @@
 
 #include "officeconverter.h"
 #include "sandbox.h"
+#include "testfiles.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -104,11 +105,8 @@ private Q_SLOTS:
         OfficeConverter converter;
         converter.setCacheDir(m_cache.path());
         QSignalSpy failed(&converter, &OfficeConverter::failed);
-        QFile broken(m_files.filePath(u"broken.docx"_s));
-        QVERIFY(broken.open(QIODevice::WriteOnly));
-        broken.write("PK\x03\x04 this is not really a document");
-        broken.close();
-        converter.convert(broken.fileName());
+        const QString broken = writeFile(m_files.filePath(u"broken.docx"_s), "PK\x03\x04 this is not really a document");
+        converter.convert(broken);
         QVERIFY(failed.wait(60000));
         QCOMPARE(failed.at(0).at(1).value<OfficeConverter::Failure>(), OfficeConverter::Failure::Failed);
     }

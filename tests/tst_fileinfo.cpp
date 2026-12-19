@@ -3,6 +3,7 @@
 // File details and the choice of view, on scratch files.
 #include "cards.h"
 #include "fileinfo.h"
+#include "testfiles.h"
 
 #include <QFile>
 #include <QImage>
@@ -16,9 +17,6 @@
 
 using namespace Qt::StringLiterals;
 
-// A 4×4 GIF with two frames (red, blue), made with ImageMagick: Qt can't write animated GIFs.
-static const QByteArray TwoFrameGif = QByteArray::fromRawData("\x47\x49\x46\x38\x39\x61\x04\x00\x04\x00\xf0\x00\x00\xff\x00\x00\x00\x00\x00\x21\xff\x0b\x4e\x45\x54\x53\x43\x41\x50\x45\x32\x2e\x30\x03\x01\x00\x00\x00\x21\xf9\x04\x00\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x04\x00\x04\x00\x00\x02\x04\x84\x8f\x09\x05\x00\x21\xf9\x04\x00\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x04\x00\x04\x00\x80\x00\x00\xff\x00\x00\x00\x02\x04\x84\x8f\x09\x05\x00\x3b", 95);
-
 class TstFileInfo : public QObject
 {
     Q_OBJECT
@@ -27,11 +25,8 @@ private Q_SLOTS:
     void localFile()
     {
         QTemporaryDir dir;
-        QFile f(dir.filePath(u"notes.txt"_s));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("hello\n");
-        f.close();
-        const FileInfo info = FileInfo::read(QUrl::fromLocalFile(f.fileName()));
+        const QString f = writeFile(dir.filePath(u"notes.txt"_s), "hello\n");
+        const FileInfo info = FileInfo::read(QUrl::fromLocalFile(f));
         QVERIFY(info.known);
         QVERIFY(info.exists);
         QVERIFY(!info.isDir);
@@ -46,11 +41,8 @@ private Q_SLOTS:
     {
         // A PNG signature in a file without an extension.
         QTemporaryDir dir;
-        QFile f(dir.filePath(u"picture"_s));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", 16);
-        f.close();
-        QCOMPARE(FileInfo::read(QUrl::fromLocalFile(f.fileName())).mimeType, u"image/png"_s);
+        const QString f = writeFile(dir.filePath(u"picture"_s), QByteArray("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", 16));
+        QCOMPARE(FileInfo::read(QUrl::fromLocalFile(f)).mimeType, u"image/png"_s);
     }
 
     void folder()
@@ -98,40 +90,28 @@ private Q_SLOTS:
     void textAndPdfViews()
     {
         QTemporaryDir dir;
-        QFile code(dir.filePath(u"main.cpp"_s));
-        QVERIFY(code.open(QIODevice::WriteOnly));
-        code.write("int main() {}\n");
-        code.close();
-        const FileInfo info = FileInfo::read(QUrl::fromLocalFile(code.fileName()));
+        const QString code = writeFile(dir.filePath(u"main.cpp"_s), "int main() {}\n");
+        const FileInfo info = FileInfo::read(QUrl::fromLocalFile(code));
         QVERIFY(info.isText);
         QCOMPARE(info.text, u"int main() {}\n"_s);
         QVERIFY(!info.textTruncated);
         QCOMPARE(viewFor(info), u"TextView"_s);
 
-        QFile pdf(dir.filePath(u"doc.pdf"_s));
-        QVERIFY(pdf.open(QIODevice::WriteOnly));
-        pdf.write("%PDF-1.4\n%%EOF\n");
-        pdf.close();
-        QCOMPARE(viewFor(FileInfo::read(QUrl::fromLocalFile(pdf.fileName()))), u"PdfView"_s);
+        const QString pdf = writeFile(dir.filePath(u"doc.pdf"_s), "%PDF-1.4\n%%EOF\n");
+        QCOMPARE(viewFor(FileInfo::read(QUrl::fromLocalFile(pdf))), u"PdfView"_s);
     }
 
     void longTextIsCutAtALineEnd()
     {
         QTemporaryDir dir;
-        const QString path = dir.filePath(u"log.txt"_s);
-        QFile f(path);
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("first line\nsecond line\nthird ünïcödé line\n");
-        f.close();
+        const QString path = writeFile(dir.filePath(u"log.txt"_s), "first line\nsecond line\nthird ünïcödé line\n");
         bool truncated = false;
         QCOMPARE(readTextStart(path, 1000, &truncated), u"first line\nsecond line\nthird ünïcödé line\n"_s);
         QVERIFY(!truncated);
         QCOMPARE(readTextStart(path, 30, &truncated), u"first line\nsecond line\n"_s);
         QVERIFY(truncated);
         // Not UTF-8: read as Latin-1, not dropped.
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("caf\xe9\n");
-        f.close();
+        writeFile(path, "caf\xe9\n");
         QCOMPARE(readTextStart(path, 1000, &truncated), u"café\n"_s);
     }
 
@@ -158,14 +138,7 @@ private Q_SLOTS:
     {
         // One long line: the cut lands inside a two-byte character.
         QTemporaryDir dir;
-        const QString path = dir.filePath(u"long.txt"_s);
-        QFile f(path);
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("a");
-        for (int i = 0; i < 100; ++i) {
-            f.write("æ");
-        }
-        f.close();
+        const QString path = writeFile(dir.filePath(u"long.txt"_s), "a" + QByteArray("æ").repeated(100));
         bool truncated = false;
         QCOMPARE(readTextStart(path, 4, &truncated), u"aæ"_s); // "a", "æ", half an "æ"
         QVERIFY(truncated);
@@ -174,11 +147,8 @@ private Q_SLOTS:
     void animatedPictures()
     {
         QTemporaryDir dir;
-        QFile gif(dir.filePath(u"moving.gif"_s));
-        QVERIFY(gif.open(QIODevice::WriteOnly));
-        gif.write(TwoFrameGif);
-        gif.close();
-        const FileInfo moving = FileInfo::read(QUrl::fromLocalFile(gif.fileName()));
+        const QString gif = writeFile(dir.filePath(u"moving.gif"_s), TwoFrameGif);
+        const FileInfo moving = FileInfo::read(QUrl::fromLocalFile(gif));
         QCOMPARE(moving.imageSize, QSize(4, 4));
         QVERIFY(moving.animated);
         QCOMPARE(viewFor(moving), u"ImageView"_s);
@@ -236,12 +206,7 @@ private Q_SLOTS:
     {
         QTemporaryDir dir;
         const auto write = [&dir](const QString &name, const QByteArray &data) {
-            QFile f(dir.filePath(name));
-            if (f.open(QIODevice::WriteOnly)) {
-                f.write(data);
-            }
-            f.close();
-            return FileInfo::read(QUrl::fromLocalFile(f.fileName()));
+            return FileInfo::read(QUrl::fromLocalFile(writeFile(dir.filePath(name), data)));
         };
         QCOMPARE(write(u"a.md"_s, "# Hi\n").formattedKind, u"markdown"_s);
         QCOMPARE(write(u"a.html"_s, "<html><body>Hi</body></html>\n").formattedKind, u"html"_s);
@@ -282,11 +247,8 @@ private Q_SLOTS:
         QCOMPARE(parseDelimited(u"a\tb\n1\t2"_s), Rows({{u"a"_s, u"b"_s}, {u"1"_s, u"2"_s}}));
         // A real file: kind, rows, view.
         QTemporaryDir dir;
-        QFile f(dir.filePath(u"t.csv"_s));
-        QVERIFY(f.open(QIODevice::WriteOnly));
-        f.write("x,y\n1,2\n3,4\n");
-        f.close();
-        const FileInfo csv = FileInfo::read(QUrl::fromLocalFile(f.fileName()));
+        const QString f = writeFile(dir.filePath(u"t.csv"_s), "x,y\n1,2\n3,4\n");
+        const FileInfo csv = FileInfo::read(QUrl::fromLocalFile(f));
         QCOMPARE(csv.formattedKind, u"csv"_s);
         QCOMPARE(csv.tableRows.size(), 3);
         QCOMPARE(viewFor(csv, true), u"CsvView"_s);
@@ -297,12 +259,7 @@ private Q_SLOTS:
     {
         QTemporaryDir dir;
         const auto read = [&dir](const QString &name, const QByteArray &data) {
-            QFile f(dir.filePath(name));
-            if (f.open(QIODevice::WriteOnly)) {
-                f.write(data);
-            }
-            f.close();
-            return FileInfo::read(QUrl::fromLocalFile(f.fileName()));
+            return FileInfo::read(QUrl::fromLocalFile(writeFile(dir.filePath(name), data)));
         };
         QImage photo(8, 8, QImage::Format_RGB32);
         photo.fill(Qt::blue);
