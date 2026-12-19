@@ -17,11 +17,16 @@ QQC2.ToolBar {
     // Matches found, and which one is shown (0-based; -1: none).
     property int count: 0
     property int current: -1
-    // Still searching (PDFs search page by page).
-    property bool busy: false
 
-    signal next()
-    signal previous()
+    // Asks the view to make this match the current one.
+    signal show(int index)
+
+    // To the next match (1) or the previous one (-1), around the ends.
+    function step(by) {
+        if (count > 0) {
+            show((current + by + count) % count);
+        }
+    }
 
     function focusField() {
         field.forceActiveFocus();
@@ -44,48 +49,35 @@ QQC2.ToolBar {
             placeholderText: i18nc("@info:placeholder", "Find…")
             text: Viewer.searchText
             onTextEdited: Viewer.searchText = text
-            Keys.onReturnPressed: event => event.modifiers & Qt.ShiftModifier ? bar.previous() : bar.next()
-            Keys.onEnterPressed: event => event.modifiers & Qt.ShiftModifier ? bar.previous() : bar.next()
+            Keys.onReturnPressed: event => bar.step(event.modifiers & Qt.ShiftModifier ? -1 : 1)
+            Keys.onEnterPressed: event => bar.step(event.modifiers & Qt.ShiftModifier ? -1 : 1)
         }
         QQC2.Label {
             objectName: "findCount"
             color: Kirigami.Theme.disabledTextColor
             text: Viewer.searchText === "" ? ""
                 : bar.count > 0 ? i18nc("@info search result, e.g. 3 of 12", "%1 of %2", bar.current + 1, bar.count)
-                : bar.busy ? i18nc("@info still searching", "Searching…")
                 : i18nc("@info search result", "Not found")
         }
         Item {
             Layout.fillWidth: true
         }
-        QQC2.ToolButton {
-            display: QQC2.AbstractButton.IconOnly
+        IconButton {
             icon.name: "go-up"
             text: i18nc("@action:button", "Previous Match")
             enabled: bar.count > 0
-            onClicked: bar.previous()
-            QQC2.ToolTip.text: text
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            onClicked: bar.step(-1)
         }
-        QQC2.ToolButton {
-            display: QQC2.AbstractButton.IconOnly
+        IconButton {
             icon.name: "go-down"
             text: i18nc("@action:button", "Next Match")
             enabled: bar.count > 0
-            onClicked: bar.next()
-            QQC2.ToolTip.text: text
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            onClicked: bar.step(1)
         }
-        QQC2.ToolButton {
-            display: QQC2.AbstractButton.IconOnly
+        IconButton {
             icon.name: "dialog-close"
             text: i18nc("@action:button close the find bar", "Close")
             onClicked: Viewer.searchOpen = false
-            QQC2.ToolTip.text: text
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
         }
     }
 }

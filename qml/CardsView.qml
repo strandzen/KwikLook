@@ -10,7 +10,7 @@ import kwiklook
 // photo (or initials), name, organization, then phones, mail, addresses, birthday;
 // an event with its title, when, then place, organizer, repeats, description. The
 // bar's view toggle shows the file's text instead.
-QQC2.ScrollView {
+CentredPage {
     id: view
     objectName: "cardsView"
 
@@ -58,154 +58,135 @@ QQC2.ScrollView {
         }
     }
 
-    Kirigami.Theme.colorSet: Kirigami.Theme.View
-    Kirigami.Theme.inherit: false
-    QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+    columnSpacing: Kirigami.Units.gridUnit
 
-    background: Rectangle {
-        color: Kirigami.Theme.backgroundColor
+    Kirigami.PlaceholderMessage {
+        Layout.fillWidth: true
+        visible: Viewer.cards.length === 0
+        icon.name: Viewer.formattedKind === "calendar" ? "view-calendar" : "contact-new"
+        text: Viewer.formattedKind === "calendar" ? i18nc("@info", "No events in this file") : i18nc("@info", "No contacts in this file")
     }
 
-    Item {
-        implicitWidth: view.availableWidth
-        implicitHeight: column.implicitHeight + Kirigami.Units.gridUnit * 2
+    Repeater {
+        model: Viewer.cards
 
         ColumnLayout {
-            id: column
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.max(Kirigami.Units.gridUnit, (view.availableHeight - implicitHeight) / 2)
-            width: Math.min(parent.width - Kirigami.Units.gridUnit * 2, Kirigami.Units.gridUnit * 28)
-            spacing: Kirigami.Units.gridUnit
+            id: card
+            objectName: "card"
+            required property var modelData
+            required property int index
+            readonly property bool contact: modelData.kind === "contact"
 
-            Kirigami.PlaceholderMessage {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            Kirigami.Separator {
                 Layout.fillWidth: true
-                visible: Viewer.cards.length === 0
-                icon.name: Viewer.formattedKind === "calendar" ? "view-calendar" : "contact-new"
-                text: Viewer.formattedKind === "calendar" ? i18nc("@info", "No events in this file") : i18nc("@info", "No contacts in this file")
+                Layout.bottomMargin: Kirigami.Units.gridUnit
+                visible: card.index > 0
+            }
+            Kirigami.Avatar {
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: Kirigami.Units.iconSizes.huge
+                implicitHeight: implicitWidth
+                visible: card.contact
+                name: card.modelData.name || ""
+                source: card.modelData.photo || ""
+                // Kirigami's own default for this is broken ("Unable to assign double to QSizeF").
+                sourceSize: Qt.size(width, height)
+            }
+            Kirigami.Icon {
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: Kirigami.Units.iconSizes.huge
+                implicitHeight: implicitWidth
+                visible: !card.contact
+                source: "view-calendar-day"
+            }
+            Kirigami.Heading {
+                objectName: "cardTitle"
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                level: 2
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: (card.contact ? card.modelData.name : card.modelData.summary)
+                    || (card.contact ? i18nc("@info a contact without a name", "No name") : i18nc("@info an event without a title", "No title"))
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                Layout.bottomMargin: Kirigami.Units.largeSpacing
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                color: Kirigami.Theme.disabledTextColor
+                visible: text !== ""
+                text: card.contact ? card.modelData.organization : view.when(card.modelData)
             }
 
+            // Contact details.
             Repeater {
-                model: Viewer.cards
-
-                ColumnLayout {
-                    id: card
-                    objectName: "card"
+                model: card.contact ? card.modelData.phones : []
+                delegate: Row {
                     required property var modelData
-                    required property int index
-                    readonly property bool contact: modelData.kind === "contact"
-
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-
-                    Kirigami.Separator {
-                        Layout.fillWidth: true
-                        Layout.bottomMargin: Kirigami.Units.gridUnit
-                        visible: card.index > 0
-                    }
-                    Kirigami.Avatar {
-                        Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: Kirigami.Units.iconSizes.huge
-                        implicitHeight: implicitWidth
-                        visible: card.contact
-                        name: card.modelData.name || ""
-                        source: card.modelData.photo || ""
-                        // Kirigami's own default for this is broken ("Unable to assign double to QSizeF").
-                        sourceSize: Qt.size(width, height)
-                    }
-                    Kirigami.Icon {
-                        Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: Kirigami.Units.iconSizes.huge
-                        implicitHeight: implicitWidth
-                        visible: !card.contact
-                        source: "view-calendar-day"
-                    }
-                    Kirigami.Heading {
-                        objectName: "cardTitle"
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 0
-                        level: 2
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        text: (card.contact ? card.modelData.name : card.modelData.summary)
-                            || (card.contact ? i18nc("@info a contact without a name", "No name") : i18nc("@info an event without a title", "No title"))
-                    }
-                    QQC2.Label {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 0
-                        Layout.bottomMargin: Kirigami.Units.largeSpacing
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        color: Kirigami.Theme.disabledTextColor
-                        visible: text !== ""
-                        text: card.contact ? card.modelData.organization : view.when(card.modelData)
-                    }
-
-                    // Contact details.
-                    Repeater {
-                        model: card.contact ? card.modelData.phones : []
-                        delegate: Row {
-                            required property var modelData
-                            label: modelData.label || i18nc("@label", "Phone")
-                            value: modelData.value
-                        }
-                    }
-                    Repeater {
-                        model: card.contact ? card.modelData.emails : []
-                        delegate: Row {
-                            required property string modelData
-                            label: i18nc("@label", "Email")
-                            value: modelData
-                        }
-                    }
-                    Repeater {
-                        model: card.contact ? card.modelData.addresses : []
-                        delegate: Row {
-                            required property string modelData
-                            label: i18nc("@label", "Address")
-                            value: modelData
-                        }
-                    }
-                    Row {
-                        label: i18nc("@label", "Birthday")
-                        value: card.contact && card.modelData.birthday ? new Date(card.modelData.birthday).toLocaleDateString(Qt.locale(), Locale.LongFormat) : ""
-                    }
-                    Row {
-                        label: i18nc("@label", "Website")
-                        value: card.contact ? card.modelData.url : ""
-                    }
-                    Row {
-                        label: i18nc("@label", "Note")
-                        value: card.contact ? card.modelData.note : ""
-                    }
-
-                    // Event details.
-                    Row {
-                        label: i18nc("@label", "Place")
-                        value: card.contact ? "" : card.modelData.location
-                    }
-                    Row {
-                        label: i18nc("@label", "Organizer")
-                        value: card.contact ? "" : card.modelData.organizer
-                    }
-                    Row {
-                        label: i18nc("@label", "Repeats")
-                        value: !card.contact && card.modelData.repeats ? i18nc("@info the event repeats", "Yes") : ""
-                    }
-                    Row {
-                        label: i18nc("@label", "Description")
-                        value: card.contact ? "" : card.modelData.description
-                    }
+                    label: modelData.label || i18nc("@label", "Phone")
+                    value: modelData.value
                 }
             }
+            Repeater {
+                model: card.contact ? card.modelData.emails : []
+                delegate: Row {
+                    required property string modelData
+                    label: i18nc("@label", "Email")
+                    value: modelData
+                }
+            }
+            Repeater {
+                model: card.contact ? card.modelData.addresses : []
+                delegate: Row {
+                    required property string modelData
+                    label: i18nc("@label", "Address")
+                    value: modelData
+                }
+            }
+            Row {
+                label: i18nc("@label", "Birthday")
+                value: card.contact && card.modelData.birthday ? new Date(card.modelData.birthday).toLocaleDateString(Qt.locale(), Locale.LongFormat) : ""
+            }
+            Row {
+                label: i18nc("@label", "Website")
+                value: card.contact ? card.modelData.url : ""
+            }
+            Row {
+                label: i18nc("@label", "Note")
+                value: card.contact ? card.modelData.note : ""
+            }
 
-            QQC2.Label {
-                Layout.alignment: Qt.AlignHCenter
-                visible: Viewer.moreCards > 0
-                color: Kirigami.Theme.disabledTextColor
-                text: i18ncp("@info", "And one more", "And %1 more", Viewer.moreCards)
+            // Event details.
+            Row {
+                label: i18nc("@label", "Place")
+                value: card.contact ? "" : card.modelData.location
+            }
+            Row {
+                label: i18nc("@label", "Organizer")
+                value: card.contact ? "" : card.modelData.organizer
+            }
+            Row {
+                label: i18nc("@label", "Repeats")
+                value: !card.contact && card.modelData.repeats ? i18nc("@info the event repeats", "Yes") : ""
+            }
+            Row {
+                label: i18nc("@label", "Description")
+                value: card.contact ? "" : card.modelData.description
             }
         }
+    }
+
+    QQC2.Label {
+        Layout.alignment: Qt.AlignHCenter
+        visible: Viewer.moreCards > 0
+        color: Kirigami.Theme.disabledTextColor
+        text: i18ncp("@info", "And one more", "And %1 more", Viewer.moreCards)
     }
 }

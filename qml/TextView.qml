@@ -52,14 +52,10 @@ ColumnLayout {
         findBar.focusField();
     }
     function findNext() {
-        if (matches.length > 0) {
-            showMatch((currentMatch + 1) % matches.length);
-        }
+        findBar.step(1);
     }
     function findPrevious() {
-        if (matches.length > 0) {
-            showMatch((currentMatch - 1 + matches.length) % matches.length);
-        }
+        findBar.step(-1);
     }
     function runSearch() {
         const needle = Viewer.searchOpen ? Viewer.searchText : "";
@@ -181,34 +177,19 @@ ColumnLayout {
         spacing: 0
 
         // The headings.
-        Item {
+        Sidebar {
             id: sidebar
             objectName: "textContents"
             Layout.fillHeight: true
-            Layout.preferredWidth: Viewer.pagesOpen && view.sidebarAvailable ? Kirigami.Units.gridUnit * 12 : 0
-            visible: Layout.preferredWidth > 0
-            clip: true
-            Behavior on Layout.preferredWidth {
-                NumberAnimation {
-                    duration: Kirigami.Units.longDuration
-                    easing.type: Easing.InOutQuad
-                }
-            }
-            Kirigami.Theme.colorSet: Kirigami.Theme.Window
-            Kirigami.Theme.inherit: false
+            open: Viewer.pagesOpen && view.sidebarAvailable
 
-            Rectangle {
-                anchors.fill: parent
-                color: Kirigami.Theme.backgroundColor
-            }
             PanelHeading {
                 id: textContentsHeading
-                width: Kirigami.Units.gridUnit * 12
+                width: parent.width
                 text: i18nc("@title headings of a document", "Contents")
             }
             Loader {
-                // Full width while sliding, so the titles don't reflow.
-                width: Kirigami.Units.gridUnit * 12
+                width: parent.width
                 anchors.top: textContentsHeading.bottom
                 anchors.bottom: parent.bottom
                 active: sidebar.visible
@@ -217,11 +198,6 @@ ColumnLayout {
                     currentIndex: view.currentContentsEntry
                     onActivated: index => view.showContentsEntry(index)
                 }
-            }
-            Kirigami.Separator {
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
             }
         }
 
@@ -475,7 +451,6 @@ ColumnLayout {
         Layout.fillWidth: true
         count: view.matches.length
         current: view.currentMatch
-        onNext: view.findNext()
-        onPrevious: view.findPrevious()
+        onShow: index => view.showMatch(index)
     }
 }

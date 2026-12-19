@@ -260,15 +260,11 @@ Item {
             anchors.fill: parent
             spacing: Kirigami.Units.smallSpacing
 
-            QQC2.ToolButton {
+            IconButton {
                 objectName: "playButton"
-                display: QQC2.AbstractButton.IconOnly
                 icon.name: player.playbackState === MediaPlayer.PlayingState ? "media-playback-pause" : "media-playback-start"
                 text: player.playbackState === MediaPlayer.PlayingState ? i18nc("@action:button", "Pause") : i18nc("@action:button", "Play")
                 onClicked: view.togglePlayback()
-                QQC2.ToolTip.text: text
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
             QQC2.Label {
                 text: view.formatTime(seek.pressed ? seek.value : player.position)
@@ -288,21 +284,16 @@ Item {
                 text: view.formatTime(player.duration)
                 font.features: { "tnum": 1 }
             }
-            QQC2.ToolButton {
+            IconButton {
                 objectName: "repeatButton"
-                display: QQC2.AbstractButton.IconOnly
                 checkable: true
                 checked: Viewer.mediaRepeat
                 icon.name: "media-playlist-repeat"
                 text: i18nc("@action:button", "Repeat")
                 onToggled: Viewer.mediaRepeat = checked
-                QQC2.ToolTip.text: text
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
-            QQC2.ToolButton {
+            IconButton {
                 objectName: "muteButton"
-                display: QQC2.AbstractButton.IconOnly
                 checkable: true
                 checked: audio.muted
                 icon.name: audio.muted || Viewer.mediaVolume === 0 ? "audio-volume-muted"
@@ -310,9 +301,6 @@ Item {
                     : Viewer.mediaVolume < 0.67 ? "audio-volume-medium" : "audio-volume-high"
                 text: audio.muted ? i18nc("@action:button", "Sound On") : i18nc("@action:button", "Mute")
                 onToggled: audio.muted = checked
-                QQC2.ToolTip.text: text
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
             QQC2.Slider {
                 objectName: "volumeSlider"
@@ -328,16 +316,12 @@ Item {
                 QQC2.ToolTip.visible: hovered || pressed
                 QQC2.ToolTip.delay: pressed ? 0 : Kirigami.Units.toolTipDelay
             }
-            QQC2.ToolButton {
+            IconButton {
                 objectName: "fullScreenButton"
-                display: QQC2.AbstractButton.IconOnly
                 visible: player.hasVideo
                 icon.name: view.fullScreen ? "view-restore" : "view-fullscreen"
                 text: view.fullScreen ? i18nc("@action:button", "Exit Full Screen") : i18nc("@action:button", "Full Screen")
                 onClicked: view.toggleFullScreen()
-                QQC2.ToolTip.text: text
-                QQC2.ToolTip.visible: hovered
-                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
         }
     }

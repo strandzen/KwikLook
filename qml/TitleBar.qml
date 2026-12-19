@@ -25,13 +25,6 @@ QQC2.ToolBar {
         + 2 * (Math.max(leftButtons.implicitWidth, rightButtons.implicitWidth) + Kirigami.Units.largeSpacing)
         + Kirigami.Units.iconSizes.small + Kirigami.Units.gridUnit * 4 + Kirigami.Units.largeSpacing
 
-    component BarButton: QQC2.ToolButton {
-        display: QQC2.AbstractButton.IconOnly
-        QQC2.ToolTip.text: text
-        QQC2.ToolTip.visible: hovered
-        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-    }
-
     position: QQC2.ToolBar.Header
     // Several children: the bar can't size itself from them.
     contentHeight: row.implicitHeight
@@ -70,7 +63,7 @@ QQC2.ToolBar {
         }
         Component {
             id: button
-            BarButton {
+            IconButton {
                 objectName: "bar" + slot.modelData
                 icon.name: BarItems.iconName(slot.modelData)
                 text: BarItems.text(slot.modelData)

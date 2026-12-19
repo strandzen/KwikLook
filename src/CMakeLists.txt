@@ -17,6 +17,9 @@ set(KWIKLOOK_QML_FILES
     ${CMAKE_SOURCE_DIR}/qml/FindBar.qml
     ${CMAKE_SOURCE_DIR}/qml/ContentsList.qml
     ${CMAKE_SOURCE_DIR}/qml/PanelHeading.qml
+    ${CMAKE_SOURCE_DIR}/qml/Sidebar.qml
+    ${CMAKE_SOURCE_DIR}/qml/IconButton.qml
+    ${CMAKE_SOURCE_DIR}/qml/CentredPage.qml
     ${CMAKE_SOURCE_DIR}/qml/DelayedBusyIndicator.qml
     ${CMAKE_SOURCE_DIR}/qml/FloatingLabel.qml
     ${CMAKE_SOURCE_DIR}/qml/CornerLabel.qml

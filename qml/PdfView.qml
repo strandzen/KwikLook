@@ -124,14 +124,10 @@ Item {
         findBar.focusField();
     }
     function findNext() {
-        if (search && search.matchCount > 0) {
-            showResult((search.currentResult + 1) % search.matchCount);
-        }
+        findBar.step(1);
     }
     function findPrevious() {
-        if (search && search.matchCount > 0) {
-            showResult((search.currentResult - 1 + search.matchCount) % search.matchCount);
-        }
+        findBar.step(-1);
     }
     // Makes `index` the current match and scrolls its page there, the match a third down.
     function showResult(index) {
@@ -212,37 +208,18 @@ Item {
     }
 
     // The sidebar: page overview or contents.
-    Item {
+    Sidebar {
         id: sidebar
         objectName: "pageOverview"
-
-        // One width for both tabs: nothing jumps when switching, and both names fit.
-        readonly property real fullWidth: Kirigami.Units.gridUnit * 12
-
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: scroll.bottom
-        width: Viewer.pagesOpen && view.sidebarAvailable ? fullWidth : 0
-        visible: width > 0
-        clip: true
-        Behavior on width {
-            NumberAnimation {
-                duration: Kirigami.Units.longDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
-        Kirigami.Theme.colorSet: Kirigami.Theme.Window
-        Kirigami.Theme.inherit: false
-
-        Rectangle {
-            anchors.fill: parent
-            color: Kirigami.Theme.backgroundColor
-        }
+        open: Viewer.pagesOpen && view.sidebarAvailable
 
         QQC2.TabBar {
             id: tabs
             objectName: "sidebarTabs"
-            width: sidebar.fullWidth
+            width: parent.width
             visible: view.pageCount > 1 && view.contents.length > 0
             currentIndex: view.sidebarTab === "contents" ? 1 : 0
 
@@ -264,7 +241,7 @@ Item {
         // One tab only: its name as the heading.
         PanelHeading {
             id: sidebarHeading
-            width: sidebar.fullWidth
+            width: parent.width
             height: tabs.implicitHeight
             visible: !tabs.visible
             text: view.sidebarTab === "contents" ? i18nc("@title headings of a document", "Contents") : i18nc("@title small pages of a PDF", "Pages")
@@ -273,15 +250,14 @@ Item {
         // Only while shown: no rendering for a closed overview.
         Loader {
             id: thumbnailsLoader
-            // Full width while sliding, so the pages don't resize.
-            width: sidebar.fullWidth
+            width: parent.width
             anchors.top: tabs.visible ? tabs.bottom : sidebarHeading.bottom
             anchors.bottom: parent.bottom
             active: sidebar.visible && view.sidebarTab === "pages"
             sourceComponent: thumbnailsComponent
         }
         Loader {
-            width: sidebar.fullWidth
+            width: parent.width
             anchors.top: tabs.visible ? tabs.bottom : sidebarHeading.bottom
             anchors.bottom: parent.bottom
             active: sidebar.visible && view.sidebarTab === "contents"
@@ -361,11 +337,6 @@ Item {
                     }
                 }
             }
-        }
-        Kirigami.Separator {
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
         }
     }
 
@@ -532,8 +503,7 @@ Item {
         anchors.bottom: parent.bottom
         count: view.search ? view.search.matchCount : 0
         current: view.search ? view.search.currentResult : -1
-        onNext: view.findNext()
-        onPrevious: view.findPrevious()
+        onShow: index => view.showResult(index)
     }
 
     Loader {
