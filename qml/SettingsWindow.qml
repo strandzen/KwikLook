@@ -12,60 +12,43 @@ import kwiklook
 Kirigami.ApplicationWindow {
     id: root
 
-    // The values shown, applied to KwikLookSettings on OK / Apply.
-    property bool matchBreeze
-    property int radius
+    // The values shown, applied to KwikLookSettings (same names) on OK / Apply.
+    property bool matchBreezeCorners
+    property int cornerRadius
     property string openKey
     property string windowPosition
     property bool closeOnFocusLoss
-    property bool startAtLogin
     property bool freeMemoryWhenIdle
     property bool officePreviews
     property bool autoplayMedia
     property bool startMuted
+    readonly property var names: ["matchBreezeCorners", "cornerRadius", "openKey", "windowPosition", "closeOnFocusLoss",
+        "freeMemoryWhenIdle", "officePreviews", "autoplayMedia", "startMuted"]
+    property bool startAtLogin // the autostart file, not a setting
     // LibreOffice installed (checked each time the window opens).
     property bool officeAvailable
 
-    readonly property bool changed: matchBreeze !== KwikLookSettings.matchBreezeCorners
-        || radius !== KwikLookSettings.cornerRadius
-        || openKey !== KwikLookSettings.openKey
-        || windowPosition !== KwikLookSettings.windowPosition
-        || closeOnFocusLoss !== KwikLookSettings.closeOnFocusLoss
+    readonly property bool changed: names.some(name => root[name] !== KwikLookSettings[name])
         || startAtLogin !== autostart.enabled
-        || freeMemoryWhenIdle !== KwikLookSettings.freeMemoryWhenIdle
-        || officePreviews !== KwikLookSettings.officePreviews
-        || autoplayMedia !== KwikLookSettings.autoplayMedia
-        || startMuted !== KwikLookSettings.startMuted
-        || JSON.stringify(barEditor.leftItems) !== JSON.stringify(KwikLookSettings.barLeft.filter(item => BarItems.known(item)))
-        || JSON.stringify(barEditor.rightItems) !== JSON.stringify(KwikLookSettings.barRight.filter(item => BarItems.known(item)))
+        || JSON.stringify(barEditor.leftItems) !== JSON.stringify(knownItems(KwikLookSettings.barLeft))
+        || JSON.stringify(barEditor.rightItems) !== JSON.stringify(knownItems(KwikLookSettings.barRight))
+
+    // Saved bars may hold names of removed items: dropped.
+    function knownItems(items) {
+        return items.filter(item => BarItems.known(item));
+    }
 
     function reset() {
-        matchBreeze = KwikLookSettings.matchBreezeCorners;
-        radius = KwikLookSettings.cornerRadius;
-        openKey = KwikLookSettings.openKey;
-        windowPosition = KwikLookSettings.windowPosition;
-        closeOnFocusLoss = KwikLookSettings.closeOnFocusLoss;
+        names.forEach(name => root[name] = KwikLookSettings[name]);
         startAtLogin = autostart.enabled;
-        freeMemoryWhenIdle = KwikLookSettings.freeMemoryWhenIdle;
-        officePreviews = KwikLookSettings.officePreviews;
-        autoplayMedia = KwikLookSettings.autoplayMedia;
-        startMuted = KwikLookSettings.startMuted;
-        barEditor.leftItems = KwikLookSettings.barLeft.filter(item => BarItems.known(item)); // names of removed items dropped
-        barEditor.rightItems = KwikLookSettings.barRight.filter(item => BarItems.known(item));
+        barEditor.leftItems = knownItems(KwikLookSettings.barLeft);
+        barEditor.rightItems = knownItems(KwikLookSettings.barRight);
         officeAvailable = Viewer.officePreviewsAvailable();
         errorMessage.visible = false;
     }
 
     function apply() {
-        KwikLookSettings.matchBreezeCorners = matchBreeze;
-        KwikLookSettings.cornerRadius = radius;
-        KwikLookSettings.openKey = openKey;
-        KwikLookSettings.windowPosition = windowPosition;
-        KwikLookSettings.closeOnFocusLoss = closeOnFocusLoss;
-        KwikLookSettings.freeMemoryWhenIdle = freeMemoryWhenIdle;
-        KwikLookSettings.officePreviews = officePreviews;
-        KwikLookSettings.autoplayMedia = autoplayMedia;
-        KwikLookSettings.startMuted = startMuted;
+        names.forEach(name => KwikLookSettings[name] = root[name]);
         KwikLookSettings.barLeft = barEditor.leftItems;
         KwikLookSettings.barRight = barEditor.rightItems;
         KwikLookSettings.save();
@@ -110,22 +93,22 @@ Kirigami.ApplicationWindow {
             FormCard.FormRadioDelegate {
                 text: i18nc("@option:radio corner radius", "Rounded corners like Breeze windows")
                 description: i18n("Follows the window decoration settings.")
-                checked: root.matchBreeze
-                onToggled: root.matchBreeze = true
+                checked: root.matchBreezeCorners
+                onToggled: root.matchBreezeCorners = true
             }
             FormCard.FormRadioDelegate {
                 id: customRadius
                 text: i18nc("@option:radio corner radius", "Custom corner radius")
-                checked: !root.matchBreeze
-                onToggled: root.matchBreeze = false
+                checked: !root.matchBreezeCorners
+                onToggled: root.matchBreezeCorners = false
             }
             FormCard.FormSpinBoxDelegate {
                 label: i18nc("@label:spinbox", "Radius in pixels")
-                enabled: !root.matchBreeze
+                enabled: !root.matchBreezeCorners
                 from: 0
                 to: 20
-                value: root.radius
-                onValueModified: root.radius = value
+                value: root.cornerRadius
+                onValueModified: root.cornerRadius = value
             }
         }
 

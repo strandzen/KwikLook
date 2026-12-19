@@ -552,8 +552,8 @@ private Q_SLOTS:
 
         // A change is only shown until Apply.
         window->setProperty("openKey", u"Shift+Space"_s);
-        window->setProperty("matchBreeze", false);
-        window->setProperty("radius", 12);
+        window->setProperty("matchBreezeCorners", false);
+        window->setProperty("cornerRadius", 12);
         window->setProperty("startAtLogin", true);
         QCOMPARE(window->property("changed").toBool(), true);
         QCOMPARE(settings->openKey(), u"Space"_s);
@@ -581,8 +581,8 @@ private Q_SLOTS:
 
         // Back to the defaults, entry removed.
         window->setProperty("openKey", u"Space"_s);
-        window->setProperty("matchBreeze", true);
-        window->setProperty("radius", 5);
+        window->setProperty("matchBreezeCorners", true);
+        window->setProperty("cornerRadius", 5);
         window->setProperty("startAtLogin", false);
         QVERIFY(QMetaObject::invokeMethod(window, "apply", Q_RETURN_ARG(QVariant, ok)));
         QVERIFY(!QFile::exists(Autostart::filePath()));
